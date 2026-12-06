@@ -1128,6 +1128,10 @@ async function micUtterance(chunks, rate){
 }
 function micProcess(e){
   const x = e.inputBuffer.getChannelData(0), rate = e.inputBuffer.sampleRate, blk = x.length / rate * 1000;
+  if (MIC.einmal){   /* per Weckwort/Hotkey gestartet: nach 10 s ohne Gespräch wieder aus */
+    if (!micGate() || MIC.speaking) MIC.idle = 0;
+    else if ((MIC.idle = (MIC.idle || 0) + blk) >= 10000){ MIC.einmal = false; micOff(); $("#chatStatus").textContent = "Gesprächsmodus beendet (Weckwort: „Hey Siggi“)"; return; }
+  }
   if (!micGate()){ MIC.speaking = false; MIC.buf = []; MIC.pre = []; MIC.voiced = 0; micShow(); return; }
   let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i];
   const rms = Math.sqrt(s / x.length), thr = Math.max(0.012, MIC.floor * 3.5), c = new Float32Array(x);
@@ -1165,7 +1169,31 @@ function micOff(){
   try { MIC.ctx && MIC.ctx.close(); } catch {}
   MIC.stream = MIC.ctx = MIC.node = MIC.src = null; micShow();
 }
-btnMic.onclick = () => { MIC.on ? micOff() : micOn(); };
+btnMic.onclick = () => { MIC.einmal = false; MIC.on ? micOff() : micOn(); };
+
+/* ---------------- Weckwort „Hey Siggi“ und Hotkey Strg+Alt+S (siggi-weckwort, 127.0.0.1:9134) ----------------
+   Der Dienst auf dem Notebook hört lokal und holt das Fenster nach vorn; hier startet der Gesprächsmodus. */
+function weckTon(){
+  try {
+    const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = 880; g.gain.setValueAtTime(0.0001, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.15, c.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.18);
+    o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.2); o.onended = () => c.close();
+  } catch {}
+}
+async function weckwort(){
+  if (TTS.active || TTS.src) { try { stopSpeech(); } catch {} }
+  weckTon();
+  MIC.idle = 0;
+  if (!MIC.on){ await micOn(); if (MIC.on) MIC.einmal = true; }
+  $("#chatStatus").textContent = "Ich höre …";
+}
+(function weckVerbinden(){
+  let es;
+  try { es = new EventSource("http://127.0.0.1:9134/ereignisse"); } catch { return; }
+  es.addEventListener("weckwort", () => { weckwort(); });
+  es.onerror = () => { es.close(); setTimeout(weckVerbinden, 15000); };
+})();
 
 /* ---------------- Telemetrie ---------------- */
 const histCT = [], histPVE = [];
