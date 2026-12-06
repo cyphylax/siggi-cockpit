@@ -1,0 +1,1439 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05091a">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/siggi.jpg">
+<title>Siggi-Cockpit</title>
+<style>
+:root{
+  --bg:#05091a; --bg2:#0a1530; --panel:rgba(10,22,52,.86); --head:rgba(16,40,82,.92);
+  --line:rgba(64,200,255,.28); --line-hi:rgba(64,200,255,.75);
+  --text:#d8f0ff; --muted:#7ea6c4; --cyan:#40c8ff; --violet:#a78bfa;
+  --ok:#4ade80; --warn:#fbbf24; --bad:#f87171;
+  --sans:system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:linear-gradient(140deg,var(--bg) 0%,var(--bg2) 60%,#102048 100%) fixed;color:var(--text);font:14px/1.4 var(--sans);overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)} .muted{color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--ok);box-shadow:0 0 6px var(--ok)} .dot.warn{background:var(--warn);box-shadow:0 0 6px var(--warn)} .dot.bad{background:var(--bad);box-shadow:0 0 6px var(--bad)}
+
+/* Kopfzeile */
+#top{height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line);background:rgba(5,9,26,.7)}
+#top .title{font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan);margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#top .stat{display:flex;align-items:center;gap:6px;font:12px var(--mono);color:var(--muted);white-space:nowrap}
+.hbtn{background:transparent;border:1px solid var(--line);color:var(--cyan);height:30px;min-width:34px;padding:0 8px;border-radius:4px}
+.hbtn:hover{border-color:var(--line-hi);background:rgba(64,200,255,.08)}
+
+/* Arbeitsfläche */
+#desk{position:relative;height:calc(100% - 48px);min-height:560px;margin:0 8px}
+.panel{position:absolute;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:6px;min-width:220px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.panel.front{border-color:var(--line-hi)}
+.ph{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--head);border-bottom:1px solid var(--line);cursor:grab;user-select:none;touch-action:none;flex:none}
+.ph:active{cursor:grabbing}
+.ph h2{margin:0;font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.ph .src{margin-left:auto;font:11px var(--mono);color:var(--muted)}
+.ph .fold{background:none;border:0;color:var(--muted);width:24px;height:22px;padding:0}
+.panel.folded .fold{transform:rotate(-90deg)}
+.panel.folded .pb,.panel.folded .grip{display:none}
+.pb{flex:1;min-height:0;overflow:auto;padding:10px 12px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.grip{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;z-index:3;
+  background:linear-gradient(135deg,transparent 55%,var(--line-hi) 55%,var(--line-hi) 62%,transparent 62%,transparent 74%,var(--line-hi) 74%,var(--line-hi) 81%,transparent 81%)}
+
+/* Konterfei */
+#p-face .pb{padding:6px;overflow:hidden}
+.face-wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.face{position:relative;height:calc(100% - 64px);max-width:100%;aspect-ratio:1/1;--open:0;--lid:0;transition:filter .4s;
+  --mx:57.2%;--my:68.2%;--mw:15%;--jy:77%;--ly:44.6%;--llx:42.5%;--lrx:63.2%;--lw:8.6%;--bt:36.5%;--bb:56%}
+.face .layer{position:absolute;inset:0;background:url(/siggi.jpg) center/100% 100% no-repeat}
+.face .base{-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 60%,transparent 71%);mask-image:radial-gradient(circle at 50% 50%,#000 60%,transparent 71%)}
+.face .cavity{position:absolute;left:var(--mx);top:var(--my);width:var(--mw);height:calc(var(--open) * 3.8%);transform:translate(-50%,-30%);border-radius:50%;
+  background:radial-gradient(ellipse at 50% 35%,#0b3a4f 0%,#02070f 70%);box-shadow:0 0 6px rgba(64,200,255,.55)}
+.face .jaw{clip-path:ellipse(15% 9% at var(--mx) var(--jy));transform:translateY(calc(var(--open) * 1.7%))}
+.face .brows{clip-path:inset(var(--bt) 19% var(--bb) 33%);transition:transform .5s,filter .5s}
+.face .lid{position:absolute;top:var(--ly);width:var(--lw);height:4.4%;transform-origin:50% 0;transform:scaleY(var(--lid));
+  background:linear-gradient(#0d4f66,#0f6a86);border-bottom:2px solid #8fe9ff;border-radius:50% 50% 45% 45%/70% 70% 30% 30%;box-shadow:0 1px 4px rgba(64,200,255,.7)}
+.face .lid.l{left:var(--llx)} .face .lid.r{left:var(--lrx)}
+.face canvas.ring{position:absolute;inset:-7%;width:114%;height:114%;pointer-events:none}
+.face .scan{position:absolute;left:14%;right:14%;height:2px;top:20%;background:linear-gradient(90deg,transparent,var(--violet),transparent);opacity:0;pointer-events:none}
+.face .tilt{position:absolute;inset:0;transition:transform .8s ease}
+.face[data-state="idle"] .tilt{animation:breathe 5s ease-in-out infinite}
+.face[data-state="thinking"]{filter:drop-shadow(0 0 10px rgba(167,139,250,.7));animation:pulse 1.3s ease-in-out infinite}
+.face[data-state="thinking"] .tilt{animation:ponder 3.2s ease-in-out infinite}
+.face[data-state="thinking"] .brows{transform:translateY(-1.1%);filter:brightness(1.6) drop-shadow(0 0 4px var(--violet))}
+.face[data-state="thinking"] .scan{opacity:.85;animation:scan 1.6s linear infinite}
+.face[data-state="speaking"]{filter:drop-shadow(0 0 14px rgba(64,200,255,.85)) brightness(1.08)}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.012)}}
+@keyframes pulse{0%,100%{filter:drop-shadow(0 0 6px rgba(167,139,250,.45)) hue-rotate(0deg)}50%{filter:drop-shadow(0 0 22px rgba(167,139,250,.95)) hue-rotate(25deg)}}
+@keyframes ponder{0%,100%{transform:rotate(-1.6deg) translateX(-.4%)}50%{transform:rotate(1.6deg) translateX(.4%)}}
+@keyframes scan{0%{top:18%}100%{top:82%}}
+.face-state{font:12px var(--mono);letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.face[data-state="thinking"]~.face-state{color:var(--violet)}
+.face-test{display:flex;gap:6px}
+.face-test button{background:transparent;border:1px solid var(--line);color:var(--muted);font-size:11px;padding:2px 8px;border-radius:3px}
+.face-test{display:none} body.kalib .face-test{display:flex}
+.kal{display:none;font:11px var(--mono);color:var(--muted);width:100%;max-width:360px}
+body.kalib .kal{display:grid;grid-template-columns:auto 1fr 3.5em;gap:2px 6px;align-items:center}
+.kal input{width:100%} .kal button{grid-column:1/-1;background:transparent;border:1px solid var(--line);color:var(--muted);font-size:11px;padding:2px 8px;border-radius:3px}
+body.kalib .face .cavity{height:3.8%!important;outline:1px dashed #f0f}
+body.kalib .face .lid{outline:1px dashed #f0f}
+.face[data-alarm="1"]{animation:none;filter:drop-shadow(0 0 14px rgba(248,113,113,.9)) sepia(.35) hue-rotate(-35deg) saturate(1.6)}
+@media (prefers-reduced-motion: reduce){.face,.face .tilt,.face .scan{animation:none!important}}
+
+/* Chat */
+#p-chat .pb{display:flex;flex-direction:column;gap:8px}
+#chatLog{flex:1;min-height:60px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.msg{padding:6px 9px;border-radius:6px;max-width:92%;white-space:normal;word-wrap:break-word}
+.msg.user{align-self:flex-end;background:rgba(64,200,255,.14);border:1px solid var(--line)}
+.msg.assistant{align-self:flex-start;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.msg.err{border-color:var(--bad)}
+.msg.queued{opacity:.55;border-style:dashed}
+.msg.queued::after{content:" · wartet";font-size:11px;color:var(--dim,#8aa)}
+.msg.dropped{opacity:.35;text-decoration:line-through}
+#btnStop{display:none;background:rgba(248,113,113,.2)!important;border-color:var(--bad,#f87171)!important}
+#chatForm.busy #btnStop{display:block}
+.msg code{font-family:var(--mono);font-size:12px;background:rgba(0,0,0,.35);padding:0 3px;border-radius:3px}
+#chatStatus{font:11px var(--mono);color:var(--violet);min-height:14px}
+#chatForm{display:flex;gap:6px}
+#chatIn{flex:1;min-width:0;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:4px;padding:8px}
+.face[data-state="listening"]{filter:drop-shadow(0 0 12px rgba(52,211,153,.75))}
+.face[data-state="listening"]~.face-state{color:#34d399}
+#btnMic{padding:0 10px!important;font-size:16px}
+#btnMic.on{background:rgba(52,211,153,.28)!important;border-color:#34d399!important;box-shadow:0 0 8px rgba(52,211,153,.6)}
+#btnMic.rec{animation:pulse 1s ease-in-out infinite}
+#chatForm button{background:rgba(64,200,255,.18);border:1px solid var(--line-hi);color:var(--text);border-radius:4px;padding:0 14px}
+
+/* Werte */
+.blk{margin-bottom:12px}
+.blk h3{margin:0 0 6px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--cyan);display:flex;gap:8px;align-items:center}
+.blk h3 small{margin-left:auto;color:var(--muted);font:11px var(--mono);text-transform:none;letter-spacing:0}
+.bar{display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;font:12px var(--mono);margin:4px 0}
+.bar .t{height:8px;background:rgba(255,255,255,.07);border-radius:4px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),#7be0ff);border-radius:4px;transition:width .6s}
+.bar .t i.warn{background:var(--warn)} .bar .t i.bad{background:var(--bad)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font:12px var(--mono);color:var(--muted)}
+.kv b{color:var(--text);font-weight:500}
+canvas.spark{width:100%;height:46px;display:block;margin-top:4px}
+
+/* Homelab */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chip{font:11px var(--mono);border:1px solid var(--line);border-radius:10px;padding:1px 8px;color:var(--muted)}
+#labFilter{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:4px;padding:5px 8px;margin-bottom:8px}
+.g{display:grid;grid-template-columns:12px 42px 1fr 42px 72px 72px;gap:6px;align-items:center;padding:4px 2px;border-bottom:1px solid rgba(255,255,255,.05);font:12px var(--mono)}
+.g .n{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g .ty{font-size:10px;color:var(--muted);text-transform:uppercase}
+.g .mini{height:5px;background:rgba(255,255,255,.07);border-radius:3px;overflow:hidden}
+.g .mini i{display:block;height:100%;background:var(--cyan)}
+.g.off{opacity:.5}
+.g.su{grid-template-columns:12px 1fr 40px 2fr}
+.g.su .pk{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g.ov{grid-template-columns:12px 1fr 34px 34px 34px 34px 62px}
+.g.ot{grid-template-columns:12px 38px 1fr 96px}
+.g.hd{position:sticky;top:-10px;z-index:1;background:var(--panel);color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--line);opacity:1}
+
+/* Wächter */
+.lvl{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;border:1px solid var(--line);margin-bottom:10px;font-weight:700;letter-spacing:.12em}
+.lvl.ok{border-color:var(--ok);color:var(--ok)} .lvl.warn{border-color:var(--warn);color:var(--warn)} .lvl.bad{border-color:var(--bad);color:var(--bad);animation:alarm 1.2s ease-in-out infinite}
+@keyframes alarm{50%{background:rgba(248,113,113,.12)}}
+.alert{font:12px var(--mono);padding:3px 0;display:flex;gap:6px;align-items:baseline}
+.chk{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;font:12px var(--mono);padding:3px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.chk .i{color:var(--muted)}
+
+/* Schlüssel-Dialog */
+dialog{background:var(--bg2);color:var(--text);border:1px solid var(--line-hi);border-radius:8px;padding:18px;max-width:92vw;width:380px}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+dialog input{width:100%;background:rgba(0,0,0,.4);border:1px solid var(--line);border-radius:4px;padding:8px;margin:10px 0}
+
+
+/* Fokus-Modus (Standard ab 900 px): nur Siggi sichtbar, alles andere als Seitenleiste auf Knopfdruck */
+#top .fx{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;font:600 13px var(--sans);white-space:nowrap}
+#top .fx[aria-pressed="true"]{background:rgba(64,200,255,.22);border-color:var(--line-hi);color:#fff}
+#top .fx .sd{width:8px;height:8px;border-radius:50%;background:transparent}
+#top .fx .sd.warn{background:var(--warn)} #top .fx .sd.bad{background:var(--bad)}
+#btnMic2.on{background:rgba(52,211,153,.28);border-color:#34d399;box-shadow:0 0 8px rgba(52,211,153,.6)}
+#btnMic2.rec{animation:pulse 1s ease-in-out infinite}
+@media (min-width:900px){
+  body.focus #desk{margin:0}
+  body.focus .panel{display:none!important}
+  body.focus .panel[data-id="face"]{display:flex!important;left:0!important;top:0!important;width:100%!important;height:100%!important;border:0;background:transparent;box-shadow:none;z-index:1!important}
+  body.focus .panel[data-id="face"] .ph,body.focus .panel[data-id="face"] .grip{display:none}
+  body.focus .panel.open{display:flex!important;position:fixed;top:58px!important;bottom:12px!important;height:auto!important;z-index:60!important;box-shadow:0 12px 44px rgba(0,0,0,.65);border-color:var(--line-hi)}
+  body.focus .panel.open.sl{left:12px;width:min(480px,44vw)!important}
+  body.focus .panel.open.sr{left:auto!important;right:12px;width:min(480px,44vw)!important}
+  body.focus .panel[data-id="chat"].open{top:auto!important;bottom:12px!important;left:50%!important;transform:translateX(-50%);width:min(780px,92vw)!important;height:48vh!important}
+  body.focus .panel.open{background:rgba(7,14,34,.97);backdrop-filter:blur(6px)}
+  body.focus .panel.open .ph{cursor:default}
+  body.focus .panel.open .grip,body.focus .panel.open .fold{display:none}
+  body.focus .panel.open.folded .pb{display:block!important}
+  body.focus #p-chat.open .pb{display:flex!important}
+}
+@media (max-width:899px){ #top .fx{display:none} }
+#top .anthTop{display:none;cursor:default}
+body.focus #top .anthTop{display:flex}
+#top .anthTop b{font-weight:600;color:var(--cyan)}
+#top .anthTop b.warn{color:var(--warn)} #top .anthTop b.bad{color:var(--bad)}
+@media (max-width:599px){ body.focus #top .anthTop{display:none} }
+
+
+/* Natürlichere Animation: Pose per JS (frame), ruhiges Leuchten statt Pulsieren */
+.face .tilt{animation:none!important;transition:none!important;will-change:transform}
+.face .brows{transform:translateY(var(--browY,0%))!important;filter:none!important;transition:none!important}
+.face[data-state="idle"]{filter:drop-shadow(0 0 7px rgba(64,200,255,.35))}
+.face[data-state="listening"]{filter:drop-shadow(0 0 12px rgba(52,211,153,.6))}
+.face[data-state="thinking"]{animation:none!important;filter:drop-shadow(0 0 12px rgba(167,139,250,.5))}
+.face[data-state="working"]{animation:none!important;filter:drop-shadow(0 0 11px rgba(251,191,36,.45))}
+.face[data-state="speaking"]{filter:drop-shadow(0 0 13px rgba(64,200,255,.7)) brightness(1.04)}
+.face[data-state="thinking"] .scan{opacity:0!important;animation:none!important}
+.face[data-state="working"] .scan{opacity:.45;animation:scan 3.2s ease-in-out infinite alternate;background:linear-gradient(90deg,transparent,var(--warn),transparent)}
+.face[data-state="working"]~.face-state{color:var(--warn)}
+
+
+/* Kacheln im Fokus-Modus: blockierte Karten (mit Antwortfeld) und Karten in Arbeit */
+#tiles{position:fixed;right:14px;top:62px;width:min(380px,30vw);display:none;flex-direction:column;gap:10px;z-index:20;max-height:calc(100% - 78px);overflow:auto;scrollbar-width:thin}
+@media (min-width:900px){ body.focus #tiles{display:flex} body.focus #tiles:empty{display:none} }
+.tile{background:rgba(7,14,34,.93);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.tile.ask{border-color:rgba(248,113,113,.65)} .tile.run{border-color:rgba(251,191,36,.5)}
+.tile>h3{margin:0 0 4px;display:flex;align-items:center;gap:8px;font:700 12px var(--sans);letter-spacing:.09em;text-transform:uppercase}
+.tile.ask>h3{color:#ffb4bf} .tile.run>h3{color:#ffd27a}
+.tile>h3 .n{margin-left:auto;font:600 12px var(--mono);padding:1px 8px;border-radius:10px;background:rgba(255,255,255,.1);color:#fff}
+.tcard{padding:9px 0;border-top:1px solid rgba(255,255,255,.1)} .tcard:first-of-type{border-top:0}
+.tcard .tt{font:600 14px/1.3 var(--sans);color:#f2f9ff}
+.tcard .tk{font:13px/1.45 var(--sans);color:#d8f0ff;margin:4px 0;white-space:pre-wrap}
+.tcard .tm{font:12px var(--mono);color:#a9c4d8;display:flex;flex-wrap:wrap;gap:4px 10px}
+.tcard .tm .bad{color:#ffb4bf;font-weight:700}
+.tcard textarea{width:100%;min-height:64px;resize:vertical;margin:6px 0;background:#0b1736;color:#f2f9ff;border:2px solid #7fb4d6;border-radius:6px;padding:8px 10px;font:15px/1.4 var(--sans)}
+.tcard textarea:focus{border-color:#ffd84d;outline:none;box-shadow:0 0 0 3px rgba(255,216,77,.3)}
+.tcard textarea::placeholder{color:#a9c4d8;opacity:1}
+.tcard button.go{min-height:44px;padding:0 16px;background:#40c8ff;color:#04101f;border:2px solid #40c8ff;border-radius:6px;font:700 15px var(--sans)}
+.tcard button.go:hover{background:#7fdcff} .tcard button.go:disabled{background:#3b516a;border-color:#3b516a;color:#e6f1fa}
+.tcard .tst{min-height:20px;font:600 13px var(--sans);color:#9ff0c0} .tcard .tst.err{color:#ffb4bf}
+.tcard details summary{cursor:pointer;font:12px var(--mono);color:var(--cyan);margin-top:2px}
+
+
+/* KI-Avatar (LivePortrait-Bildersatz): ersetzt die aufgesetzten Mund-/Lid-Ebenen, wenn geladen */
+.face canvas.av{position:absolute;inset:0;width:100%;height:100%;display:none;
+  -webkit-mask-image:radial-gradient(circle at 50% 50%,#000 60%,transparent 71%);mask-image:radial-gradient(circle at 50% 50%,#000 60%,transparent 71%)}
+.face.av-on canvas.av{display:block}
+.face.av-on .base,.face.av-on .jaw,.face.av-on .brows,.face.av-on .cavity,.face.av-on .lid{display:none!important}
+/* 3D-Kopf (TalkingHead, /3d/): ersetzt Bilder-Avatar und alte Ebenen, wenn geladen */
+.face .av3d{position:absolute;inset:0;display:block;opacity:0;pointer-events:none;transition:opacity .8s ease-out;
+  -webkit-mask-image:radial-gradient(circle at 50% 50%,#000 60%,transparent 71%);mask-image:radial-gradient(circle at 50% 50%,#000 60%,transparent 71%)}
+.face.av3d-on .av3d{opacity:1}
+/* solange der 3D-Kopf lädt: alte Ebenen und Bilder-Avatar nicht zeigen (Rückfall nimmt die Klasse weg) */
+.face.av3d-wait canvas.av,.face.av3d-wait .base,.face.av3d-wait .jaw,.face.av3d-wait .brows,.face.av3d-wait .cavity,.face.av3d-wait .lid{visibility:hidden}
+.face.av3d-on .av3d canvas{filter:drop-shadow(0 0 4px rgba(70,217,255,.7)) drop-shadow(0 0 12px rgba(31,143,214,.45))}
+.face.av3d-on canvas.av,.face.av3d-on .base,.face.av3d-on .jaw,.face.av3d-on .brows,.face.av3d-on .cavity,.face.av3d-on .lid,.face.av3d-on .scan{display:none!important}
+
+/* Handy / schmale Fenster: gestapelt */
+@media (max-width:899px){
+  body{overflow:auto}
+  #top{position:sticky;top:0;z-index:50;padding:0 10px;gap:6px}
+  #top .stat.clock{display:none}
+  #desk{height:auto;min-height:0;display:flex;flex-direction:column;gap:10px;padding:10px 2px 28px;margin:0 6px}
+  .panel{position:relative;min-width:0;width:100%}
+  .ph{cursor:default;touch-action:auto}
+  .grip{display:none}
+  .pb{max-height:70vh}
+  #p-face .pb{max-height:none}
+  .face-wrap{height:auto}
+  .face{height:auto;width:min(84vw,420px)}
+  #p-chat .pb{height:auto;max-height:none}
+  #chatLog{max-height:45vh}
+}
+</style>
+</head>
+<body>
+<header id="top">
+  <div class="title">Siggi · Cockpit</div>
+  <span class="stat" title="Hermes Engine"><span class="dot" id="hDot"></span><span id="hTxt">Hermes</span></span>
+  <span class="stat" title="Wächter"><span class="dot" id="gDot"></span></span>
+  <span class="stat anthTop" id="anthTop" title="Anthropic-Kontingent">Claude <b id="anthTop5">–</b> · Wo <b id="anthTopW">–</b></span>
+  <span class="stat clock" id="clock">--:--</span>
+  <button class="hbtn fx" id="btnDtele" data-drawer="tele" aria-pressed="false">System</button>
+  <button class="hbtn fx" id="btnDguard" data-drawer="guard" aria-pressed="false"><span class="sd" id="sdGuard"></span>Wächter</button>
+  <button class="hbtn fx" id="btnDlab" data-drawer="lab" aria-pressed="false">Homelab</button>
+  <button class="hbtn fx" id="btnDwork" data-drawer="work" aria-pressed="false"><span class="sd" id="sdWork"></span>Aufgaben</button>
+  <button class="hbtn fx" id="btnDchat" data-drawer="chat" aria-pressed="false">Gespräch</button>
+  <button class="hbtn fx" id="btnMic2" title="Gesprächsmodus ein/aus (Mikrofon)" aria-label="Gesprächsmodus ein/aus">🎙</button>
+  <button class="hbtn fx" id="btnFocus" aria-pressed="true" title="Zwischen Fokus-Ansicht und allen Panels wechseln">⊞ Alle Panels</button>
+  <a class="hbtn" id="btnBoard" href="/board" title="Kanban-Board öffnen" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap">📋 Kanban</a>
+  <button class="hbtn" id="btnSpeech" title="Sprachausgabe an/aus">🔊</button>
+  <button class="hbtn" id="btnReset" title="Layout zurücksetzen">⟲</button>
+  <button class="hbtn" id="btnKey" title="Zugangsschlüssel ändern">🔑</button>
+</header>
+
+<main id="desk">
+  <section class="panel" id="p-face" data-id="face">
+    <header class="ph"><h2>Siggi</h2><span class="src" id="srcFace">Hermes</span><button class="fold" aria-label="Einklappen">▾</button></header>
+    <div class="pb">
+      <div class="face-wrap">
+        <div class="face av3d-wait" id="face" data-state="idle">
+          <div class="tilt">
+            <canvas class="ring" id="ring"></canvas>
+            <div class="layer base"></div>
+            <canvas class="av" id="av"></canvas>
+            <div class="av3d" id="av3d"></div>
+            <div class="cavity"></div>
+            <div class="layer jaw"></div>
+            <div class="layer brows"></div>
+            <div class="lid l"></div><div class="lid r"></div>
+            <div class="scan"></div>
+          </div>
+        </div>
+        <div class="face-state" id="faceState">Bereit</div>
+        <div class="face-test"><button data-st="idle">Ruhe</button><button data-st="thinking">Denken</button><button data-st="speaking">Sprechen</button></div>
+        <div class="kal" id="kal"></div>
+      </div>
+    </div>
+    <div class="grip"></div>
+  </section>
+
+  <section class="panel" id="p-chat" data-id="chat">
+    <header class="ph"><h2>Gespräch</h2><span class="src">Hermes Engine · CT 400</span><button class="fold" aria-label="Einklappen">▾</button></header>
+    <div class="pb">
+      <div id="chatLog"></div>
+      <div id="chatStatus"></div>
+      <form id="chatForm" autocomplete="off"><button type="button" id="btnMic" title="Gesprächsmodus ein/aus">🎙</button><input id="chatIn" placeholder="Frag Siggi …" enterkeyhint="send"><button type="submit">Senden</button><button type="button" id="btnStop" title="Aktuelle Aufgabe abbrechen und Warteschlange leeren">Stopp</button></form>
+    </div>
+    <div class="grip"></div>
+  </section>
+
+  <section class="panel" id="p-tele" data-id="tele">
+    <header class="ph"><h2>Maschinen</h2><span class="src" id="srcTele">–</span><button class="fold" aria-label="Einklappen">▾</button></header>
+    <div class="pb" id="teleBody"><span class="muted">Lade …</span></div>
+    <div class="grip"></div>
+  </section>
+
+  <section class="panel" id="p-guard" data-id="guard">
+    <header class="ph"><h2>Wächter</h2><span class="src" id="srcGuard">–</span><button class="fold" aria-label="Einklappen">▾</button></header>
+    <div class="pb" id="guardBody"><span class="muted">Lade …</span></div>
+    <div class="grip"></div>
+  </section>
+
+  <section class="panel" id="p-work" data-id="work">
+    <header class="ph"><h2>Spezialisten &amp; Kanban</h2><span class="src" id="srcWork">–</span><button class="fold" aria-label="Einklappen">▾</button></header>
+    <div class="pb" id="workBody"><span class="muted">Lade …</span></div>
+    <div class="grip"></div>
+  </section>
+
+  <section class="panel" id="p-anth" data-id="anth">
+    <header class="ph"><h2>Anthropic-Kontingent</h2><span class="src" id="srcAnth">–</span><button class="fold" aria-label="Einklappen">▾</button></header>
+    <div class="pb" id="anthBody"><span class="muted">Lade …</span></div>
+    <div class="grip"></div>
+  </section>
+
+  <section class="panel" id="p-lab" data-id="lab">
+    <header class="ph"><h2>Homelab · Proxmox</h2><span class="src" id="srcLab">–</span><button class="fold" aria-label="Einklappen">▾</button></header>
+    <div class="pb">
+      <div class="chips" id="labChips"></div>
+      <input id="labFilter" placeholder="Filter: Name oder ID">
+      <div id="labList"><span class="muted">Lade …</span></div>
+    </div>
+    <div class="grip"></div>
+  </section>
+</main>
+
+<aside id="tiles" aria-label="Aufgaben: wartet auf dich und in Arbeit"></aside>
+
+<dialog id="tokDlg">
+  <form method="dialog" id="tokForm">
+    <b>Zugangsschlüssel</b>
+    <div class="muted" style="font-size:12px;margin-top:4px">Steht auf CT 400 in ~/cockpit/cockpit.env (COCKPIT_TOKEN). Wird nur in diesem Browser gespeichert.</div>
+    <input id="tokIn" type="password" autocomplete="off" required>
+    <button class="hbtn" type="submit">Speichern</button>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const LS = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtB = n => { n = +n || 0; const u = ["B","KiB","MiB","GiB","TiB"]; let i = 0; while (n >= 1024 && i < 4){ n /= 1024; i++; } return n.toFixed(i >= 3 ? 1 : 0) + " " + u[i]; };
+const fmtUp = s => { s = +s || 0; const d = Math.floor(s/86400), h = Math.floor(s%86400/3600), m = Math.floor(s%3600/60); return d ? `${d} T ${h} h` : h ? `${h} h ${m} min` : `${m} min`; };
+const pct = (a, b) => b ? Math.max(0, Math.min(100, 100 * a / b)) : 0;
+const cls = p => p >= 90 ? "bad" : p >= 75 ? "warn" : "";
+const hhmm = ts => ts ? new Date(ts * 1000).toLocaleTimeString("de-DE", {hour:"2-digit", minute:"2-digit", second:"2-digit"}) : "–";
+
+/* ---------------- Zugang ---------------- */
+let TOKEN = LS.get("siggi.token", "");
+let started = false;
+function askToken(){ const d = $("#tokDlg"); if (!d.open) d.showModal(); }
+$("#tokForm").addEventListener("submit", () => { TOKEN = $("#tokIn").value.trim(); LS.set("siggi.token", TOKEN); $("#tokIn").value = ""; boot(); });
+$("#btnKey").onclick = askToken;
+async function api(path, opt = {}){
+  const r = await fetch(path, Object.assign({}, opt, { cache:"no-store", headers: Object.assign({}, opt.headers || {}, { Authorization: "Bearer " + TOKEN }) }));
+  if (r.status === 401){ askToken(); throw new Error("Schlüssel fehlt oder falsch"); }
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r;
+}
+
+/* ---------------- Fenster: verschieben, skalieren, speichern ---------------- */
+const DEF = {
+  face:  {x:34,  y:1,  w:32, h:62, z:5, c:0},
+  chat:  {x:34,  y:64, w:32, h:35, z:4, c:0},
+  tele:  {x:0.5, y:1,  w:33, h:46, z:3, c:0},
+  guard: {x:0.5, y:48, w:33, h:51, z:2, c:0},
+  lab:   {x:66.5,y:1,  w:33, h:60, z:1, c:0},
+  work:  {x:66.5,y:62, w:33, h:37, z:6, c:0},
+  anth:  {x:66.5,y:80, w:33, h:19, z:7, c:0}
+};
+const ORDER = ["face", "chat", "guard", "work", "anth", "lab", "tele"];
+let L = JSON.parse(JSON.stringify(DEF));
+const desk = $("#desk");
+const mq = window.matchMedia("(max-width: 899px)");
+const isStack = () => mq.matches;
+function panel(id){ return document.querySelector(`.panel[data-id="${id}"]`); }
+function apply1(id){
+  const el = panel(id), r = L[id]; if (!el || !r) return;
+  el.classList.toggle("folded", !!r.c);
+  if (isStack()){
+    el.style.left = el.style.top = el.style.width = el.style.height = el.style.zIndex = "";
+    el.style.order = ORDER.indexOf(id);
+  } else {
+    el.style.left = r.x + "%"; el.style.top = r.y + "%"; el.style.width = r.w + "%";
+    el.style.height = r.c ? "auto" : r.h + "%"; el.style.zIndex = r.z; el.style.order = "";
+  }
+}
+function applyAll(){ Object.keys(L).forEach(apply1); }
+let saveT = null;
+function saveLayout(){
+  LS.set("siggi.layout.v2", L);
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { if (TOKEN) api("/api/layout", { method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify({v:2, panels:L, face: CAL || undefined}) }).catch(() => {}); }, 800);
+}
+function mergeLayout(src){
+  if (!src || typeof src !== "object") return;
+  for (const id of Object.keys(DEF)){
+    const r = src[id]; if (!r) continue;
+    const ok = ["x","y","w","h"].every(k => typeof r[k] === "number" && isFinite(r[k]));
+    if (ok) L[id] = { x:r.x, y:r.y, w:Math.max(10, r.w), h:Math.max(8, r.h), z:+r.z || 1, c:r.c ? 1 : 0 };
+  }
+}
+function front(id){
+  const top = Math.max(...Object.values(L).map(r => r.z)) + 1;
+  L[id].z = top;
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("front", p.dataset.id === id));
+  apply1(id);
+}
+function startDrag(e, mode){
+  if (isStack() || (e.pointerType === "mouse" && e.button !== 0)) return;
+  if (e.target.closest("button")) return;
+  const handle = e.currentTarget, el = handle.closest(".panel"), id = el.dataset.id;
+  e.preventDefault();
+  front(id);
+  const d = desk.getBoundingClientRect(), r0 = el.getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
+  handle.setPointerCapture(e.pointerId);
+  const move = ev => {
+    const dx = ev.clientX - sx, dy = ev.clientY - sy;
+    if (mode === "move"){
+      const x = Math.max(0, Math.min(r0.left - d.left + dx, d.width - r0.width));
+      const y = Math.max(0, Math.min(r0.top - d.top + dy, d.height - 36));
+      L[id].x = x / d.width * 100; L[id].y = y / d.height * 100;
+    } else {
+      const w = Math.max(220, Math.min(r0.width + dx, d.right - r0.left));
+      const h = Math.max(120, Math.min(r0.height + dy, d.bottom - r0.top));
+      L[id].w = w / d.width * 100; L[id].h = h / d.height * 100;
+    }
+    apply1(id);
+    if (id === "face") sizeRing();
+  };
+  const up = () => {
+    handle.removeEventListener("pointermove", move);
+    handle.removeEventListener("pointerup", up);
+    handle.removeEventListener("pointercancel", up);
+    saveLayout();
+  };
+  handle.addEventListener("pointermove", move);
+  handle.addEventListener("pointerup", up);
+  handle.addEventListener("pointercancel", up);
+}
+document.querySelectorAll(".panel").forEach(p => {
+  p.querySelector(".ph").addEventListener("pointerdown", e => startDrag(e, "move"));
+  p.querySelector(".grip").addEventListener("pointerdown", e => startDrag(e, "size"));
+  p.addEventListener("pointerdown", () => { if (!isStack()) front(p.dataset.id); });
+  p.querySelector(".fold").addEventListener("click", () => { const r = L[p.dataset.id]; r.c = r.c ? 0 : 1; apply1(p.dataset.id); saveLayout(); });
+});
+$("#btnReset").onclick = () => { L = JSON.parse(JSON.stringify(DEF)); applyAll(); saveLayout(); sizeRing(); };
+mq.addEventListener("change", () => { applyAll(); sizeRing(); });
+mergeLayout(LS.get("siggi.layout.v2", null));
+applyAll();
+
+/* ---------------- Fokus-Modus ---------------- */
+const DRAWER_SIDE = { tele:"sl", guard:"sl", lab:"sl", work:"sr", chat:"" };
+function drawerSync(){
+  document.querySelectorAll("[data-drawer]").forEach(b => b.setAttribute("aria-pressed", panel(b.dataset.drawer).classList.contains("open") ? "true" : "false"));
+}
+function closeDrawers(except){
+  document.querySelectorAll(".panel.open").forEach(p => { if (p !== except) p.classList.remove("open", "sl", "sr"); });
+  drawerSync();
+}
+function toggleDrawer(id){
+  const p = panel(id), open = !p.classList.contains("open");
+  if (open){
+    const side = DRAWER_SIDE[id];
+    document.querySelectorAll(".panel.open").forEach(o => { if (side && o.classList.contains(side)) o.classList.remove("open", "sl", "sr"); });
+    p.classList.add("open"); if (side) p.classList.add(side);
+    if (id === "chat") setTimeout(() => $("#chatIn").focus(), 50);
+    window.dispatchEvent(new Event("resize"));
+  } else p.classList.remove("open", "sl", "sr");
+  drawerSync();
+}
+function setFocus(on){
+  LS.set("siggi.focus", on); document.body.classList.toggle("focus", on); closeDrawers();
+  const b = $("#btnFocus"); b.setAttribute("aria-pressed", on ? "true" : "false"); b.textContent = on ? "⊞ Alle Panels" : "◎ Fokus";
+  document.querySelectorAll("[data-drawer],#btnMic2").forEach(x => { x.style.display = on ? "" : "none"; });
+  try { sizeRing(); } catch {}
+}
+document.querySelectorAll("[data-drawer]").forEach(b => b.addEventListener("click", () => toggleDrawer(b.dataset.drawer)));
+$("#btnFocus").addEventListener("click", () => setFocus(!document.body.classList.contains("focus")));
+$("#btnMic2").addEventListener("click", () => $("#btnMic").click());
+new MutationObserver(() => { const a = $("#btnMic"), b = $("#btnMic2"); b.classList.toggle("on", a.classList.contains("on")); b.classList.toggle("rec", a.classList.contains("rec")); }).observe($("#btnMic"), { attributes:true, attributeFilter:["class"] });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && document.querySelector(".panel.open")) closeDrawers(); });
+/* Warnpunkte an den Knöpfen: Wächter (aus dem Kopfzeilen-Punkt) und Aufgaben (blockierte Karten) */
+function dotSync(){
+  const g = $("#gDot").className, a = $("#sdGuard"); a.className = "sd" + (/\bbad\b/.test(g) ? " bad" : /\bwarn\b/.test(g) ? " warn" : "");
+  const w = $("#workBody"), b = $("#sdWork"); b.className = "sd" + (w.querySelector(".dot.bad") ? " bad" : w.querySelector(".dot.warn") ? " warn" : "");
+}
+new MutationObserver(dotSync).observe($("#gDot"), { attributes:true, attributeFilter:["class"] });
+new MutationObserver(dotSync).observe($("#workBody"), { childList:true, subtree:true });
+setFocus(LS.get("siggi.focus", true) !== false);
+
+/* ---------------- Kacheln: blockiert + in Arbeit ---------------- */
+const tilesEl = $("#tiles");
+function agoT(ts){
+  if (!ts) return "";
+  const m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
+  return m < 1 ? "gerade eben" : m < 60 ? m + " Min" : m < 60 * 36 ? Math.round(m / 60) + " Std" : Math.round(m / 1440) + " Tg";
+}
+function firstT(t, n){ t = String(t || "").replace(/\s+/g, " ").trim().replace(/^Ziel:\s*/i, ""); return t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t; }
+function tilesBusy(){ return tilesEl.contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA" || [...tilesEl.querySelectorAll("textarea")].some(x => x.value.trim()); }
+function renderTiles(b){
+  const blocked = b.blocked || [], running = b.running || [];
+  let html = "";
+  if (blocked.length){
+    html += `<section class="tile ask" aria-label="Wartet auf dich"><h3>⛔ Wartet auf dich <span class="n">${blocked.length}</span></h3>`;
+    blocked.forEach(t => {
+      const q = (t.last_comment && t.last_comment.body) || t.last_summary || t.block_kind || "Entscheidung nötig";
+      html += `<div class="tcard" data-id="${esc(t.id)}"><div class="tt">${esc(t.title || "(ohne Titel)")}</div>
+        <div class="tk">${esc(firstT(q, 260))}</div>
+        <div class="tm"><span>👤 ${esc(t.assignee || "–")}</span><span>seit ${esc(agoT(t.created_at))}</span></div>
+        <label for="ta-${esc(t.id)}" class="sr" style="position:absolute;left:-9999px">Antwort an ${esc(t.title || "Karte")}</label>
+        <textarea id="ta-${esc(t.id)}" rows="2" placeholder="Antwort oder Freigabe …"></textarea>
+        <button type="button" class="go">Antworten und weiter</button>
+        <div class="tst" role="status" aria-live="polite"></div></div>`;
+    });
+    html += "</section>";
+  }
+  if (running.length){
+    html += `<section class="tile run" aria-label="In Arbeit"><h3>⚙ In Arbeit <span class="n">${running.length}</span></h3>`;
+    running.forEach(t => {
+      const hb = t.last_heartbeat_at, stuck = hb && (Date.now() / 1000 - hb) > 600;
+      const note = firstT((t.last_comment && t.last_comment.body) || t.body, 140);
+      html += `<div class="tcard"><div class="tt">${esc(t.title || "(ohne Titel)")}</div>
+        ${note ? `<div class="tk">${esc(note)}</div>` : ""}
+        <div class="tm"><span>👤 ${esc(t.assignee || "–")}</span><span>läuft ${esc(agoT(t.started_at || t.created_at))}</span>${stuck ? `<span class="bad">⚠ hängt, letzter Herzschlag ${esc(agoT(hb))}</span>` : ""}</div></div>`;
+    });
+    html += "</section>";
+  }
+  const fp = html.replace(/(seit|läuft|Herzschlag) [^<]*?(Min|Std|Tg|eben)/g, "$1");
+  if (fp === renderTiles.fp) return;
+  renderTiles.fp = fp; tilesEl.innerHTML = html;
+  tilesEl.querySelectorAll(".tcard[data-id] .go").forEach(btn => btn.addEventListener("click", async () => {
+    const card = btn.closest(".tcard"), ta = card.querySelector("textarea"), st = card.querySelector(".tst"), txt = ta.value.trim();
+    if (!txt){ st.className = "tst err"; st.textContent = "Bitte zuerst eine Antwort eingeben."; ta.focus(); return; }
+    btn.disabled = true; btn.textContent = "Senden …"; st.className = "tst"; st.textContent = "";
+    try {
+      await api("/api/board/" + card.dataset.id + "/unblock", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ reason: txt }) });
+      st.textContent = "Gespeichert und freigegeben."; ta.value = ""; renderTiles.fp = ""; setTimeout(loadTiles, 800);
+    } catch (e){ btn.disabled = false; btn.textContent = "Antworten und weiter"; st.className = "tst err"; st.textContent = "Fehlgeschlagen: " + e.message + ". Text bleibt erhalten."; }
+  }));
+}
+async function loadTiles(){
+  if (!TOKEN || !document.body.classList.contains("focus") || document.hidden) return;
+  if (tilesBusy()) return;
+  try { const j = await (await api("/api/board")).json(); renderTiles(j.board || j); } catch {}
+}
+setInterval(loadTiles, 10000); setTimeout(loadTiles, 1500);
+
+
+
+/* ---------------- Konterfei ---------------- */
+const face = $("#face"), ring = $("#ring"), rctx = ring.getContext("2d");
+const F = { state:"idle", open:0, target:0, nextSyl:0, lid:0, blinkUntil:0, nextBlink: performance.now() + 2500, safety:null,
+  blinkT:-1, blinkN:0, lvl:0, lvlPk:0, rot:0, tx:0, ty:0, sc:1, brow:0, gx:0, gy:0, nextGaze:0 };
+const LABEL = { idle:"Bereit", thinking:"Denkt nach …", working:"Arbeitet …", speaking:"Spricht", listening:"Hört zu …" };
+function setState(s){ const ch = F.state !== s; F.state = s; face.dataset.state = s; $("#faceState").textContent = LABEL[s] || s; if (ch) window.dispatchEvent(new CustomEvent("siggi-state", { detail:s })); }
+const KAL = new URLSearchParams(location.search).has("kalib");
+if (KAL) document.body.classList.add("kalib");
+const RM = window.matchMedia("(prefers-reduced-motion: reduce)");
+const CAL_DEF = { mx:57.2, my:68.2, mw:15, jy:77, ly:44.6, llx:42.5, lrx:63.2, lw:8.6, bt:36.5, bb:56 };
+const CAL_NAME = { mx:"Mund X", my:"Mund Y", mw:"Mund Breite", jy:"Kiefer Y", ly:"Lider Y", llx:"Lid links X", lrx:"Lid rechts X", lw:"Lid Breite", bt:"Brauen oben", bb:"Brauen unten" };
+var CAL = Object.assign({}, CAL_DEF, LS.get("siggi.face.cal", {}));
+function applyCal(){ for (const k of Object.keys(CAL_DEF)) face.style.setProperty("--" + k, Number(CAL[k]).toFixed(1) + "%"); }
+function saveCal(){ LS.set("siggi.face.cal", CAL); saveLayout(); }
+function buildKal(){
+  if (!KAL) return;
+  const box = $("#kal");
+  box.innerHTML = Object.keys(CAL_DEF).map(k => `<label for="kal-${k}">${CAL_NAME[k]}</label><input type="range" id="kal-${k}" data-k="${k}" min="0" max="100" step="0.1" value="${CAL[k]}"><span id="kalv-${k}">${Number(CAL[k]).toFixed(1)}</span>`).join("") + `<button type="button" id="kalReset">Standardwerte</button>`;
+  box.querySelectorAll("input").forEach(inp => inp.oninput = () => { const k = inp.dataset.k; CAL[k] = Number(inp.value); $("#kalv-" + k).textContent = CAL[k].toFixed(1); applyCal(); saveCal(); });
+  $("#kalReset").onclick = () => { CAL = Object.assign({}, CAL_DEF); applyCal(); saveCal(); buildKal(); };
+}
+function mergeCal(c){ if (!c || typeof c !== "object") return; for (const k of Object.keys(CAL_DEF)) if (Number.isFinite(Number(c[k]))) CAL[k] = Number(c[k]); LS.set("siggi.face.cal", CAL); applyCal(); buildKal(); }
+applyCal(); buildKal();
+document.querySelectorAll(".face-test button").forEach(b => b.onclick = () => {
+  const s = b.dataset.st;
+  if (s === "speaking") speak("Hallo Chris, hier spricht Siggi. Alle Systeme sind bereit."); else { stopSpeech(); setState(s); }
+});
+function sizeRing(){
+  const r = ring.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  ring.width = Math.max(1, Math.round(r.width * dpr)); ring.height = Math.max(1, Math.round(r.height * dpr));
+}
+new ResizeObserver(sizeRing).observe(face);
+function drawRing(t){
+  const w = ring.width, h = ring.height; if (w < 4) return;
+  const cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.405, n = 72;
+  rctx.clearRect(0, 0, w, h);
+  rctx.lineCap = "round";
+  if (F.state === "thinking"){
+    const a0 = t / 1100;
+    for (let k = 0; k < 2; k++){
+      rctx.beginPath(); rctx.strokeStyle = `rgba(167,139,250,${0.6 - k * 0.25})`; rctx.lineWidth = Math.max(1.5, w * 0.004);
+      rctx.arc(cx, cy, R + k * w * 0.02, a0 + k * 3.1, a0 + k * 3.1 + 0.9); rctx.stroke();
+    }
+  } else if (F.state === "working"){
+    for (let k = 0; k < 7; k++){
+      const a = t / 1500 + k * (Math.PI * 2 / 7), rr = R + w * (0.022 + 0.008 * Math.sin(t / 700 + k));
+      for (let q = 0; q < 4; q++){                                   // kurzer Schweif pro Punkt
+        const aq = a - q * 0.06; rctx.fillStyle = `rgba(251,191,36,${0.8 - q * 0.2})`;
+        rctx.beginPath(); rctx.arc(cx + Math.cos(aq) * rr, cy + Math.sin(aq) * rr, Math.max(1.5, w * (0.0075 - q * 0.0015)), 0, 7); rctx.fill();
+      }
+    }
+  }
+  for (let i = 0; i < n; i++){
+    const a = i / n * Math.PI * 2 - Math.PI / 2;
+    let amp;
+    if (F.state === "speaking") amp = 0.25 + F.open * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.7 + t / 90)));
+    else if (F.state === "thinking") amp = 0.14 + 0.08 * Math.sin(i * 0.5 + t / 500);
+    else if (F.state === "working") amp = 0.1 + 0.05 * Math.sin(i * 0.4 + t / 600);
+    else amp = 0.12 + 0.05 * Math.sin(i * 0.35 + t / 900);
+    const len = w * 0.05 * amp, r1 = R + w * 0.01;
+    rctx.strokeStyle = face.dataset.alarm === "1" ? `rgba(248,113,113,${0.45 + amp * 0.5})` : F.state === "thinking" ? "rgba(167,139,250,.5)" : F.state === "working" ? "rgba(251,191,36,.4)" : `rgba(64,200,255,${0.35 + amp * 0.5})`;
+    rctx.lineWidth = Math.max(1.5, w * 0.004);
+    rctx.beginPath();
+    rctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    rctx.lineTo(cx + Math.cos(a) * (r1 + len), cy + Math.sin(a) * (r1 + len));
+    rctx.stroke();
+  }
+}
+const tiltEl = face.querySelector(".tilt");
+const nz = (t, s) => 0.6 * Math.sin(t / 1900 + s) + 0.4 * Math.sin(t / 770 + s * 2.3);   // weiches, unregelmäßiges Rauschen
+
+/* ---------------- KI-Avatar ---------------- */
+const AV = { ok:false, img:{}, man:null, from:"n", to:"n", k:1, t0:0, next:0, cv:null, cx:null, cur:"n", queue:[] };
+async function avLoad(){
+  try {
+    const man = await (await fetch("/avatar/manifest.json", { cache:"no-store" })).json();
+    const names = [];
+    for (const p of man.poses){ for (let i = 0; i < man.mouth; i++) names.push(`${p}_m${i}`); names.push(`${p}_e0`); }
+    await Promise.all(names.map(n => new Promise((res, rej) => { const im = new Image(); im.decoding = "async"; im.onload = () => { AV.img[n] = im; res(); }; im.onerror = () => rej(new Error(n)); im.src = `/avatar/${n}.jpg`; })));
+    AV.man = man; AV.cv = $("#av"); AV.cx = AV.cv.getContext("2d"); AV.ok = true; face.classList.add("av-on");
+  } catch (e){ console.warn("Avatar nicht geladen, bisheriges Gesicht bleibt:", e.message); }
+}
+const POSE_SET = { idle:["n","n","l","r","rl","rr"], listening:["rr","n"], thinking:["u","rl","u"], working:["d","d","l"], speaking:["n","l","r","rl","rr","n"] };
+const STEP = 170;                                          // ms je Zwischenpose: kleine Schritte, keine Doppelkonturen
+AV.cur = "n"; AV.queue = [];
+const poseBase = p => p.replace(/[12]$/, "");
+function pathTo(a, b){
+  const back = a === "n" ? [] : AV.man.paths[poseBase(a)].slice(0, AV.man.paths[poseBase(a)].indexOf(a)).reverse();   // von a zurück zur Mitte
+  const out = b === "n" ? [] : AV.man.paths[b].slice(1);                                                                // von der Mitte zum Ziel
+  const q = back.concat(out);
+  return (q[0] === "n" && b !== "n" && a === "n") ? q.slice(1) : q;
+}
+function avPick(t, st){
+  if (t < AV.next || AV.queue.length) return;
+  const set = POSE_SET[st] || POSE_SET.idle; let p = set[Math.floor(Math.random() * set.length)];
+  if (p === AV.cur && set.length > 1) p = set[(set.indexOf(p) + 1) % set.length];
+  AV.queue = pathTo(AV.k < 1 ? AV.to : AV.cur, p).filter((x, i, arr) => x !== (i ? arr[i - 1] : (AV.k < 1 ? AV.to : AV.cur)));
+  AV.next = t + (st === "speaking" ? 1300 + Math.random() * 1500 : st === "idle" ? 2800 + Math.random() * 4000 : 2200 + Math.random() * 2500);
+}
+function avBlend(pose, mf, alpha, blink){
+  const c = AV.cx, w = AV.cv.width;
+  if (blink){ c.globalAlpha = alpha; c.drawImage(AV.img[`${pose}_e0`], 0, 0, w, w); return; }
+  const i0 = Math.floor(mf), a = mf - i0, i1 = Math.min(AV.man.mouth - 1, i0 + 1);
+  c.globalAlpha = alpha; c.drawImage(AV.img[`${pose}_m${i0}`], 0, 0, w, w);
+  if (a > 0.02 && i1 !== i0){ c.globalAlpha = alpha * a; c.drawImage(AV.img[`${pose}_m${i1}`], 0, 0, w, w); }
+}
+let avState = "";
+function avDraw(t, st){
+  const cv = AV.cv, sz = Math.max(64, Math.round(cv.getBoundingClientRect().width * (window.devicePixelRatio || 1)));
+  if (cv.width !== sz){ cv.width = cv.height = sz; }
+  if (st !== avState){ avState = st; AV.next = 0; AV.queue = []; }
+  avPick(t, st);
+  if (AV.k >= 1 && AV.queue.length){ AV.from = AV.cur; AV.to = AV.queue.shift(); AV.k = 0; AV.t0 = t; }
+  if (AV.k < 1){ AV.k = Math.min(1, (t - AV.t0) / STEP); if (AV.k >= 1) AV.cur = AV.to; }
+  const M = AV.man.mouth, mf = st === "speaking" ? Math.max(0, Math.min(1, (F.open - 0.04) / 0.9)) * (M - 1) : 0;
+  const blink = F.lid > 0.55 && mf < 0.6;
+  AV.cx.globalCompositeOperation = "source-over";
+  if (AV.k >= 1) avBlend(AV.cur, mf, 1, blink);
+  else { avBlend(AV.from, mf, 1, blink); avBlend(AV.to, mf, AV.k, blink); }
+  AV.cx.globalAlpha = 1;
+}
+/* Bilder-Avatar nur noch als Rückfall, wenn der 3D-Kopf nicht lädt */
+let avTried = false;
+function avFallback(){ if (avTried || (window.SIG3D && window.SIG3D.ready)) return; avTried = true; $("#face").classList.remove("av3d-wait"); avLoad(); }
+addEventListener("siggi3d-fail", avFallback);
+setTimeout(avFallback, 30000);
+
+function frame(t){
+  const rm = RM.matches, st = F.state;
+  // --- Mund: schneller Anstieg, langsameres Schließen
+  const lv = st === "speaking" ? ttsLevel() : -1;
+  if (lv >= 0) F.target = lv < 0.06 ? 0.04 : 0.22 + lv * 0.78;
+  else if (st === "speaking"){
+    if (t > F.nextSyl){ F.target = Math.random() < 0.15 ? 0.05 : 0.3 + Math.random() * 0.7; F.nextSyl = t + 70 + Math.random() * 90; }
+  } else F.target = 0;
+  F.open += (F.target - F.open) * (F.target > F.open ? 0.55 : 0.26);
+  // --- Lautstärkehülle für Kopfnicken und Brauen
+  F.lvl += (F.open - F.lvl) * 0.12;
+  F.lvlPk = Math.max(F.open > F.lvl + 0.18 ? F.open : 0, F.lvlPk * 0.94);
+  // --- Blinzeln: Schließen 70 ms, kurz halten, Öffnen 110 ms; manchmal doppelt
+  if (F.blinkT < 0 && t > F.nextBlink){ F.blinkT = t; F.blinkN = Math.random() < 0.15 ? 2 : 1; }
+  let blink = 0;
+  if (F.blinkT >= 0){
+    const d = t - F.blinkT;
+    blink = d < 70 ? d / 70 : d < 110 ? 1 : d < 230 ? 1 - (d - 110) / 120 : 0;
+    if (d >= 230){ F.blinkT = -1; if (--F.blinkN > 0){ F.blinkT = t + 90; } else F.nextBlink = t + (st === "speaking" ? 3200 : 2200) + Math.random() * 3800; }
+    if (F.blinkT > t) blink = 0;
+  }
+  const baseLid = st === "thinking" ? 0.14 : st === "working" ? 0.22 : st === "listening" ? 0 : 0.03;
+  F.lid = Math.max(baseLid, blink);
+  // --- Blickwechsel (kleine, schnelle Versätze des Kopfes, wie Sakkaden)
+  if (t > F.nextGaze){ F.gx = (Math.random() - 0.5) * 0.7; F.gy = (Math.random() - 0.5) * 0.4; F.nextGaze = t + 900 + Math.random() * 2400; }
+  // --- Zielpose je Zustand
+  let rot = nz(t, 1) * 0.5, tx = nz(t, 4) * 0.22 + F.gx * 0.5, ty = Math.sin(t / 2400) * 0.22 + nz(t, 7) * 0.12, sc = 1 + Math.sin(t / 2400) * 0.004, brow = 0;
+  if (st === "listening"){ rot = 1.2 + nz(t, 2) * 0.4; sc = 1.012; brow = -0.35; tx += F.gx * 0.3; }
+  else if (st === "thinking"){ rot = 2.2 + nz(t, 2) * 0.5; tx = 0.7 + F.gx * 0.4; ty = -0.45 + nz(t, 9) * 0.1; brow = -1.0; }
+  else if (st === "working"){ rot = -1.1 + nz(t, 3) * 0.3; tx = Math.sin(t / 1300) * 0.7; ty = 0.5 + nz(t, 5) * 0.08; brow = 0.25; }
+  else if (st === "speaking"){ rot += Math.sin(t / 650) * 0.7 * F.lvl + (F.lvl - 0.3) * 0.5; ty += (F.lvl - 0.25) * 0.35; brow = -F.lvlPk * 0.9; tx += F.gx * 0.3; }
+  const k = rm ? 1 : 0.07;
+  F.rot += (rot - F.rot) * k; F.tx += (tx - F.tx) * (st === "idle" ? 0.2 : k); F.ty += (ty - F.ty) * k; F.sc += (sc - F.sc) * k; F.brow += (brow - F.brow) * 0.12;
+  if (AV.ok && !document.hidden) avDraw(t, st);
+  if (window.SIG3D && window.SIG3D.ready){
+    tiltEl.style.transform = "";
+  } else if (!rm && AV.ok){
+    tiltEl.style.transform = `translate(${(F.tx * 0.25).toFixed(3)}%,${(F.ty * 0.3).toFixed(3)}%) scale(${F.sc.toFixed(4)})`;
+  } else if (!rm){
+    tiltEl.style.transform = `translate(${F.tx.toFixed(3)}%,${F.ty.toFixed(3)}%) rotate(${F.rot.toFixed(3)}deg) scale(${F.sc.toFixed(4)})`;
+    face.style.setProperty("--browY", F.brow.toFixed(3) + "%");
+  } else { tiltEl.style.transform = ""; face.style.setProperty("--browY", "0%"); }
+  face.style.setProperty("--open", F.open.toFixed(3));
+  face.style.setProperty("--lid", F.lid.toFixed(3));
+  if (!document.hidden) drawRing(rm ? 0 : t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(t => { sizeRing(); frame(t); });
+
+/* ---------------- Sprache ---------------- */
+let speechOn = LS.get("siggi.speech", true);
+const btnSp = $("#btnSpeech");
+const showSp = () => { btnSp.textContent = speechOn ? "🔊" : "🔇"; };
+showSp();
+btnSp.onclick = () => { speechOn = !speechOn; LS.set("siggi.speech", speechOn); showSp(); if (!speechOn) stopSpeech(); };
+function pickVoice(){
+  if (!("speechSynthesis" in window)) return null;
+  const v = speechSynthesis.getVoices().filter(x => /^de/i.test(x.lang));
+  return v.find(x => /male|mann|stefan|markus|conrad|hans|google/i.test(x.name)) || v[0] || null;
+}
+/* Sprachdienst auf dem Gerät selbst (siggi-sprache, 127.0.0.1:9131): zuerst lokal, sonst CT 301 über das Cockpit. */
+const LOCAL = "http://127.0.0.1:9131";
+const LOC = { stt:false, tts:false };
+async function checkLocal(){
+  try {
+    const r = await fetch(LOCAL + "/health", { cache:"no-store", signal: AbortSignal.timeout(1500) });
+    const j = await r.json(); LOC.stt = !!j.stt; LOC.tts = !!j.tts;
+  } catch { LOC.stt = LOC.tts = false; }
+  const w = LOC.stt || LOC.tts ? "Notebook" : "CT 301";
+  $("#btnSpeech").title = "Sprachausgabe an/aus · Stimme: " + (LOC.tts ? "Notebook" : "CT 301");
+  $("#btnMic").title = "Gesprächsmodus ein/aus · Erkennung: " + (LOC.stt ? "Notebook" : "CT 301");
+  return w;
+}
+checkLocal(); setInterval(checkLocal, 30000);
+async function voiceFetch(kind, body, ctype){
+  if (LOC[kind]){
+    try {
+      const r = await fetch(LOCAL + "/" + kind, { method:"POST", headers:{"Content-Type":ctype}, body, signal: AbortSignal.timeout(30000) });
+      if (r.ok) return r;
+    } catch {}
+    LOC[kind] = false;  // bis zur nächsten Prüfung über CT 301
+  }
+  return api("/api/" + kind, { method:"POST", headers:{"Content-Type":ctype}, body });
+}
+/* Lokale Stimme: Piper (thorsten); Mund folgt der echten Lautstärke. */
+const TTS = { ctx:null, src:null, an:null, data:null, active:false };
+function ttsCtx(){
+  if (window.SIG3D && window.SIG3D.ctx && TTS.ctx !== window.SIG3D.ctx && !TTS.active && !TTS.src) TTS.ctx = window.SIG3D.ctx;   // gleicher Kontext wie der 3D-Kopf
+  if (!TTS.ctx){ const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; TTS.ctx = new C(); }
+  if (TTS.ctx.state === "suspended") TTS.ctx.resume().catch(() => {});
+  return TTS.ctx;
+}
+["pointerdown", "keydown"].forEach(ev => addEventListener(ev, () => { try { ttsCtx(); } catch {} }, { passive:true }));
+/* Ausgang: über den 3D-Kopf (Mundsteuerung + Lautsprecher), sonst direkt auf die Lautsprecher */
+function ttsOut(ctx, node){ const S = window.SIG3D; if (S && S.sink && S.ctx === ctx) node.connect(S.sink); else node.connect(ctx.destination); }
+function ttsStop(){ TTS.active = false; TTS.nextT = 0; try { (TTS.srcs || []).forEach(x => { try { x.onended = null; x.stop(); } catch {} }); TTS.srcs = []; (TTS.streams || []).forEach(x => { try { x.ctl.abort(); } catch {} }); TTS.streams = []; } catch {} try { if (TTS.src){ const s = TTS.src; s.onended = null; s.stop(); if (s._done) s._done(); } } catch {} TTS.src = null; }
+function ttsLevel(){
+  if (!TTS.src || !TTS.an) return -1;
+  TTS.an.getByteTimeDomainData(TTS.data);
+  let s = 0; for (let i = 0; i < TTS.data.length; i++){ const v = (TTS.data[i] - 128) / 128; s += v * v; }
+  return Math.min(1, Math.sqrt(s / TTS.data.length) * 5);
+}
+/* Lange Antworten in Satzblöcke (≤ 320 Zeichen) teilen: der erste Satz klingt sofort, der nächste wird
+   während des Vorlesens schon erzeugt, und es gibt keine Längengrenze mehr. */
+function chunks(s){
+  const parts = s.match(/.+?(?:[.!?;]+(?=\s|$)|\n|$)\s*/gs) || [s], out = [];  // Punkt nur mit Leerzeichen danach (nicht in 1.2 oder 13.45)
+  let cur = "";
+  for (const p of parts){
+    if (cur && (cur + p).length > 320){ out.push(cur.trim()); cur = ""; }
+    if (p.length > 320){ const w = p.split(/(?<=,)\s+|\s+/); for (const x of w){ if ((cur + " " + x).length > 320 && cur){ out.push(cur.trim()); cur = ""; } cur += (cur ? " " : "") + x; } }
+    else cur += p;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out.filter(x => /[\p{L}\p{N}]/u.test(x));
+}
+function playBuf(ctx, buf){
+  return new Promise(res => {
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const an = ctx.createAnalyser(); an.fftSize = 512; TTS.data = new Uint8Array(an.fftSize); TTS.an = an;
+    src.connect(an); ttsOut(ctx, an);
+    src._done = res;
+    src.onended = () => { if (TTS.src === src) TTS.src = null; res(); };
+    TTS.src = src; setState("speaking"); src.start();
+  });
+}
+async function speakPiper(clean, mine){
+  const ctx = ttsCtx(); if (!ctx) throw new Error("kein AudioContext");
+  const parts = chunks(clean); if (!parts.length) return setState("idle");
+  const get = x => voiceFetch("tts", JSON.stringify({ text: x }), "application/json").then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b));
+  ttsStop(); TTS.active = true;
+  let next = get(parts[0]);
+  for (let i = 0; i < parts.length; i++){
+    let buf;
+    try { buf = await next; }
+    catch (e){ if (mine()) TTS.active = false; if (i === 0) throw e; if (mine()) speakBrowser(parts.slice(i).join(" ")); return; }
+    if (!mine()) return;
+    next = i + 1 < parts.length ? get(parts[i + 1]) : null;
+    if (next) next.catch(() => {});
+    await playBuf(ctx, buf);
+    if (!mine()) return;
+  }
+  if (mine()){ TTS.active = false; setState("idle"); }
+}
+function stopSpeech(){ F.spk = (F.spk || 0) + 1; LIVE.id++; LIVE.q.length = 0; LIVE.run = false; ttsStop(); try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch {} clearTimeout(F.safety); }
+const cleanText = text => String(text).replace(/```[\s\S]*?```/g, " Codeblock. ").replace(/https?:\/\/\S+/g, " Link ").replace(/[*_#`>|~]/g, "").replace(/\s+/g, " ").trim().slice(0, 12000);
+/* Live-Sprechen: Sätze werden vorgelesen, während die Antwort noch einläuft (statt erst nach dem Ende).
+   Der nächste Satz wird schon erzeugt, solange der aktuelle läuft. */
+const LIVE = { q:[], run:false, id:0, done:false };
+const liveSleep = ms => new Promise(r => setTimeout(r, ms));
+/* PCM-Strom vom Sprachdienst auf dem Notebook (/tts-stream): Ton beginnt nach dem ersten Stück, nicht erst nach dem ganzen Satz.
+   Format: 4 Byte Abtastrate (LE), danach s16le mono. */
+function voiceStream(text){
+  const s = { q:[], done:false, err:null, rate:0, got:0, ctl:new AbortController() };
+  (TTS.streams = TTS.streams || []).push(s);
+  (async () => {
+    try {
+      const r = await fetch(LOCAL + "/tts-stream", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ text }), signal: s.ctl.signal });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const rd = r.body.getReader(); let carry = new Uint8Array(0), first = true;
+      for (;;){
+        const { done, value } = await rd.read(); if (done) break;
+        let b = new Uint8Array(carry.length + value.length); b.set(carry, 0); b.set(value, carry.length);
+        if (first){ if (b.length < 4){ carry = b; continue; } s.rate = new DataView(b.buffer).getUint32(0, true); b = b.slice(4); first = false; }
+        const n = b.length & ~1;
+        if (n){ s.q.push(new Int16Array(b.slice(0, n).buffer)); s.got += n; }
+        carry = b.slice(n);
+      }
+      if (first) throw new Error("leer");
+    } catch (e){ s.err = e; }
+    s.done = true;
+  })();
+  return s;
+}
+/* spielt einen voiceStream lückenlos ab; tick() wird laufend gerufen (nächsten Satz vorab holen). Gibt true zurück, wenn Ton kam. */
+async function playStream(ctx, s, alive, tick){
+  const an = ctx.createAnalyser(); an.fftSize = 512; TTS.data = new Uint8Array(an.fftSize); TTS.an = an; ttsOut(ctx, an);
+  TTS.srcs = TTS.srcs || []; setState("speaking");
+  let pend = [], pn = 0, played = false;
+  const flush = force => {
+    if (!pn) return;
+    const queued = ctx.currentTime + 0.05 < (TTS.nextT || 0);
+    const need = force ? 1 : (queued ? 0.1 : 0.6) * s.rate;          // erster Block mit kleinem Puffer gegen Stocken
+    if (pn < need) return;
+    const f = new Float32Array(pn); let o = 0; for (const x of pend){ f.set(x, o); o += x.length; } pend = []; pn = 0;
+    const buf = ctx.createBuffer(1, f.length, s.rate); buf.copyToChannel(f, 0);
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(an);
+    const at = Math.max(ctx.currentTime + 0.04, TTS.nextT || 0); src.start(at); TTS.nextT = at + buf.duration;
+    TTS.srcs.push(src); TTS.src = src; played = true;
+    src.onended = () => { TTS.srcs = TTS.srcs.filter(x => x !== src); if (TTS.src === src) TTS.src = TTS.srcs[TTS.srcs.length - 1] || null; };
+  };
+  while (alive()){
+    while (s.q.length){ const i16 = s.q.shift(), f = new Float32Array(i16.length); for (let k = 0; k < f.length; k++) f[k] = i16[k] / 32768; pend.push(f); pn += f.length; }
+    flush(s.done);
+    if (tick) tick();
+    if (s.done && !s.q.length && !pn) break;
+    await liveSleep(25);
+  }
+  if (!alive()){ try { s.ctl.abort(); } catch {} return played; }
+  while (alive() && ctx.currentTime < (TTS.nextT || 0) - 0.02) await liveSleep(30);   // Ende des letzten Stücks abwarten
+  TTS.streams = (TTS.streams || []).filter(x => x !== s);
+  return played;
+}
+async function liveRun(){
+  if (LIVE.run) return; LIVE.run = true;
+  const id = LIVE.id, alive = () => id === LIVE.id, ctx = ttsCtx();
+  TTS.active = true;
+  const get = x => { if (LOC.tts) return { txt:x, s: voiceStream(x) }; const p = voiceFetch("tts", JSON.stringify({ text: x }), "application/json").then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)); p.catch(() => {}); return { txt:x, p }; };
+  let next = null;
+  try {
+    for (;;){
+      if (!next){
+        if (!LIVE.q.length){ if (LIVE.done) break; await liveSleep(60); if (!alive()) return; continue; }
+        next = get(LIVE.q.shift());
+      }
+      const cur = next; next = null;
+      if (cur.s){
+        const ok = await playStream(ctx, cur.s, alive, () => { if (!next && LIVE.q.length) next = get(LIVE.q.shift()); });
+        if (!alive()) return;
+        if (ok || !cur.s.err) continue;
+        cur.s = null; cur.p = voiceFetch("tts", JSON.stringify({ text: cur.txt }), "application/json").then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b));   // Strom ohne Ton: ganzen Satz holen
+      }
+      let buf;
+      try { buf = await cur.p; }
+      catch (e){
+        if (!alive()) return;
+        LIVE.run = false; TTS.active = false; LIVE.id++;
+        $("#chatStatus").textContent = "Piper nicht erreichbar, Browser-Stimme (" + e.message + ")";
+        speakBrowser([cur.txt].concat(LIVE.q).join(" ")); LIVE.q.length = 0; return;
+      }
+      if (!alive()) return;
+      let fin = false; const pl = playBuf(ctx, buf).then(() => { fin = true; });
+      while (!fin){
+        if (!next && LIVE.q.length) next = get(LIVE.q.shift());
+        await Promise.race([pl, liveSleep(60)]);
+      }
+      if (!alive()) return;
+    }
+  } finally {
+    if (alive()){ LIVE.run = false; TTS.active = false; if (!busy) setState("idle"); }
+  }
+}
+function liveFeed(task, out, final){
+  const rest = out.slice(task.spoken);
+  if (!final && (rest.match(/```/g) || []).length % 2) return;     // offener Codeblock: warten
+  let end = rest.length;
+  if (!final){
+    end = 0; const re = /[.!?]+(?=\s)|\n/g; let m;
+    while ((m = re.exec(rest))) end = m.index + m[0].length;
+    if (!end) return;
+    const need = task.first ? 12 : 70;                               // erster Satz kurz, damit der Ton früh kommt
+    if (cleanText(rest.slice(0, end)).length < need) return;
+  }
+  const clean = cleanText(rest.slice(0, end));
+  task.spoken += end; task.first = false;
+  if (!clean) return;
+  const parts = chunks(clean);
+  if (!parts.length) return;
+  if (!LIVE.run){ LIVE.done = false; LIVE.q.length = 0; }
+  parts.forEach(x => LIVE.q.push(x));
+  if (!LIVE.run) liveRun();
+}
+function speak(text){
+  const clean = cleanText(text);
+  stopSpeech();
+  if (!clean){ setState("idle"); return; }
+  setState("speaking");
+  if (speechOn){
+    const pid = F.spk, pmine = () => pid === F.spk;
+    speakPiper(clean, pmine).catch(e => {
+      if (!pmine()) return;
+      $("#chatStatus").textContent = "Piper nicht erreichbar, Browser-Stimme (" + e.message + ")";
+      speakBrowser(clean);
+    });
+    return;
+  }
+  speakBrowser(clean);
+}
+function speakBrowser(clean){
+  setState("speaking");
+  const silent = () => { clearTimeout(F.safety); setState("speaking"); F.safety = setTimeout(() => setState("idle"), Math.min(9000, 800 + clean.length * 45)); };
+  if (!speechOn || !("speechSynthesis" in window)){ silent(); return; }
+  let begun = false;
+  const id = F.spk = (F.spk || 0) + 1, mine = () => id === F.spk;
+  const v = pickVoice();
+  const mk = x => { const w = new SpeechSynthesisUtterance(x); w.lang = "de-DE"; w.rate = 1.02; if (v) w.voice = v;
+    w.onstart = () => { begun = true; }; w.onboundary = () => { if (!mine()) return; begun = true; F.target = 1; F.nextSyl = performance.now() + 90; }; return w; };
+  const parts = chunks(clean); if (!parts.length) parts.push(clean);
+  parts.slice(0, -1).forEach(x => speechSynthesis.speak(mk(x)));
+  const u = mk(parts[parts.length - 1]);
+  u.onend = () => { if (!mine()) return; if (!begun) return silent(); clearTimeout(F.safety); setState("idle"); };
+  u.onerror = e => { if (!mine() || (e && (e.error === "interrupted" || e.error === "canceled"))) return; silent(); };
+  speechSynthesis.speak(u);
+  const guard = () => {
+    if (!mine() || F.state !== "speaking") return;
+    if (!begun) return silent();
+    if (speechSynthesis.speaking || speechSynthesis.pending) F.safety = setTimeout(guard, 1500); else setState("idle");
+  };
+  F.safety = setTimeout(guard, 1500);
+}
+if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => {};
+
+/* ---------------- Gespräch mit Hermes ---------------- */
+let hist = []; try { hist = JSON.parse(sessionStorage.getItem("siggi.chat") || "[]"); } catch { hist = []; }
+let busy = false;
+const tasks = new Set();   // parallel laufende Anweisungen (Hermes erlaubt bis zu 10 gleichzeitig)
+const MAX_PAR = 4;
+const sayQ = [];          // fertige Antworten, die nacheinander vorgelesen werden
+const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\n/g, "<br>");
+function addMsg(role, text){
+  const d = document.createElement("div"); d.className = "msg " + role; d.innerHTML = md(text);
+  $("#chatLog").appendChild(d); scrollChat(); return d;
+}
+const scrollChat = () => { const c = $("#chatLog"); c.scrollTop = c.scrollHeight; };
+hist.forEach(m => addMsg(m.role, m.content));
+function toolNote(j){
+  if (F.state === "thinking" || F.state === "idle") setState("working");
+  const name = j.tool || j.name || j.tool_name || j.label || (j.data && (j.data.tool || j.data.name)) || "…";
+  $("#chatStatus").textContent = "Werkzeug: " + String(name).slice(0, 60);
+}
+function queueNote(){
+  const n = tasks.size;
+  $("#chatStatus").textContent = n ? (n === 1 ? "Hermes arbeitet …" : n + " Aufgaben laufen parallel …") : "";
+}
+const speakingNow = () => LIVE.run || TTS.active || !!TTS.src || F.state === "speaking" || ("speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending));
+setInterval(() => {
+  if (sayQ.length && !speakingNow() && ![...tasks].some(t => t.live)) speak(sayQ.shift());   // nichts dazwischen, solange eine Live-Antwort laeuft
+  else if (busy && F.state === "idle") setState("thinking");
+}, 300);
+async function send(text){
+  if (!text) return;
+  if (tasks.size >= MAX_PAR){ addMsg("assistant err", "Es laufen schon " + MAX_PAR + " Aufgaben. Warte kurz oder drück Stopp."); return; }
+  const others = [...tasks].map(t => t.text);
+  const task = { text, ctl: new AbortController(), spoken: 0, first: true, live: speechOn && tasks.size === 0 && !sayQ.length && !speakingNow() };
+  tasks.add(task); busy = true; $("#chatForm").classList.add("busy");
+  addMsg("user", text);
+  const bubble = addMsg("assistant", "");
+  if (!speakingNow()) setState("thinking");
+  queueNote();
+  // Kontext: erledigte Gespräche + Hinweis auf parallel laufende Aufgaben, damit Siggi "mach das auch" einordnen kann
+  const content = others.length
+    ? "[Cockpit: Parallel arbeitest du noch an: " + others.map(o => "„" + o.slice(0, 160) + "“").join(", ") + ". Das hier ist eine zusätzliche Anweisung, die du sofort bearbeitest.]\n" + text
+    : text;
+  const msgs = hist.slice(-20).concat([{ role:"user", content }]);
+  let out = "";
+  try {
+    const r = await api("/api/chat", { method:"POST", signal: task.ctl.signal, headers:{"Content-Type":"application/json"}, body: JSON.stringify({ messages: msgs }) });
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = "", ev = "";
+    for (;;){
+      const { done, value } = await rd.read(); if (done) break;
+      buf += dec.decode(value, { stream:true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0){
+        const line = buf.slice(0, i).replace(/\r$/, ""); buf = buf.slice(i + 1);
+        if (!line){ ev = ""; continue; }
+        if (line.startsWith(":")) continue;
+        if (line.startsWith("event:")){ ev = line.slice(6).trim(); continue; }
+        if (!line.startsWith("data:")) continue;
+        const d = line.slice(5).trim(); if (d === "[DONE]") continue;
+        let j; try { j = JSON.parse(d); } catch { continue; }
+        if (ev === "hermes.tool.progress"){ toolNote(j); continue; }
+        if (j.error){ out += "\n[Fehler] " + (j.error.message || j.error); }
+        const c = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+        if (c){ if (F.state === "working") setState("thinking"); out += c; bubble.innerHTML = md(out); scrollChat(); if (task.live) liveFeed(task, out, false); }
+      }
+    }
+  } catch (e){
+    if (e.name === "AbortError") out = (out ? out + "\n" : "") + "[abgebrochen]";
+    else { out = out || ("Fehler: " + e.message); bubble.classList.add("err"); }
+  }
+  bubble.innerHTML = md(out || "(keine Antwort)");
+  hist.push({ role:"user", content:text }, { role:"assistant", content: out });
+  hist = hist.slice(-40);
+  try { sessionStorage.setItem("siggi.chat", JSON.stringify(hist)); } catch {}
+  tasks.delete(task); busy = tasks.size > 0;
+  if (!busy) $("#chatForm").classList.remove("busy");
+  queueNote();
+  if (out && !task.ctl.signal.aborted){
+    if (task.live){ liveFeed(task, out, true); LIVE.done = true; if (!LIVE.run && !LIVE.q.length && !speakingNow() && !busy) setState("idle"); }
+    else sayQ.push(out);
+  } else if (!busy && !speakingNow()) setState("idle");
+}
+$("#btnStop").onclick = () => {
+  tasks.forEach(t => t.ctl.abort());
+  sayQ.length = 0; stopSpeech(); queueNote();
+};
+$("#chatForm").addEventListener("submit", e => { e.preventDefault(); const v = $("#chatIn").value.trim(); $("#chatIn").value = ""; send(v); });
+
+/* ---------------- Gesprächsmodus (Mikrofon -> Parakeet auf 301 -> Hermes) ----------------
+   Halbduplex: aufgenommen wird nur, wenn Siggi weder denkt noch spricht, damit er sich nicht selbst hört. */
+const MIC = { on:false, stream:null, ctx:null, node:null, src:null, speaking:false, buf:[], pre:[], quiet:0, voiced:0, floor:0.004, sttBusy:false };
+const btnMic = $("#btnMic");
+if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)){
+  btnMic.disabled = true; btnMic.title = "Mikrofon nicht verfügbar (Browser erlaubt es auf dieser Adresse nicht)";
+}
+const micGate = () => !MIC.sttBusy && !TTS.active && !TTS.src && F.state !== "speaking"
+  && !("speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending));
+function micShow(){
+  btnMic.classList.toggle("on", MIC.on); btnMic.classList.toggle("rec", MIC.on && MIC.speaking);
+  if (MIC.on && micGate() && F.state === "idle") setState("listening");
+  if (!MIC.on && F.state === "listening") setState("idle");
+}
+function to16k(f32, rate){
+  const r = rate / 16000, n = Math.floor(f32.length / r), out = new Int16Array(n);
+  for (let i = 0; i < n; i++){
+    const a = Math.floor(i * r), b = Math.min(f32.length, Math.floor((i + 1) * r));
+    let s = 0; for (let k = a; k < b; k++) s += f32[k];
+    const v = Math.max(-1, Math.min(1, s / Math.max(1, b - a)));
+    out[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+  }
+  return out;
+}
+async function micUtterance(chunks, rate){
+  const len = chunks.reduce((n, c) => n + c.length, 0), all = new Float32Array(len);
+  let o = 0; chunks.forEach(c => { all.set(c, o); o += c.length; });
+  const pcm = to16k(all, rate);
+  MIC.sttBusy = true; if (!busy) setState("thinking"); $("#chatStatus").textContent = "Erkenne Sprache …";
+  try {
+    const r = await voiceFetch("stt", pcm.buffer, "application/octet-stream");
+    const j = await r.json();
+    queueNote();
+    MIC.sttBusy = false;
+    if (j.error){ $("#chatStatus").textContent = j.error; if (!busy) setState("idle"); micShow(); return; }
+    const txt = (j.text || "").trim();
+    if (txt.replace(/[^\p{L}\p{N}]/gu, "").length < 2){ if (!busy) setState("idle"); micShow(); return; }
+    await send(txt);
+  } catch (e){
+    MIC.sttBusy = false; $("#chatStatus").textContent = "Spracherkennung: " + e.message; if (!busy) setState("idle");
+  }
+  micShow();
+}
+function micProcess(e){
+  const x = e.inputBuffer.getChannelData(0), rate = e.inputBuffer.sampleRate, blk = x.length / rate * 1000;
+  if (!micGate()){ MIC.speaking = false; MIC.buf = []; MIC.pre = []; MIC.voiced = 0; micShow(); return; }
+  let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i];
+  const rms = Math.sqrt(s / x.length), thr = Math.max(0.012, MIC.floor * 3.5), c = new Float32Array(x);
+  if (!MIC.speaking){
+    MIC.floor = MIC.floor * 0.95 + Math.min(rms, 0.05) * 0.05;
+    MIC.pre.push(c); if (MIC.pre.length > 4) MIC.pre.shift();
+    MIC.voiced = rms > thr ? MIC.voiced + 1 : 0;
+    if (MIC.voiced >= 2){ MIC.speaking = true; MIC.buf = MIC.pre.slice(); MIC.pre = []; MIC.quiet = 0; MIC.ms = 0; micShow(); }
+    if (F.state === "idle") setState("listening");
+    return;
+  }
+  MIC.buf.push(c); MIC.ms += blk;
+  MIC.quiet = rms > thr * 0.7 ? 0 : MIC.quiet + blk;
+  if (MIC.quiet >= 900 || MIC.ms >= 20000){
+    const chunks = MIC.buf; MIC.buf = []; MIC.speaking = false; MIC.voiced = 0; micShow();
+    if (MIC.ms - MIC.quiet >= 350) micUtterance(chunks, rate);
+  }
+}
+async function micOn(){
+  try {
+    MIC.stream = await navigator.mediaDevices.getUserMedia({ audio:{ channelCount:1, echoCancellation:true, noiseSuppression:true, autoGainControl:true } });
+  } catch (e){ $("#chatStatus").textContent = "Mikrofon: " + (e.message || e.name); return; }
+  MIC.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  MIC.src = MIC.ctx.createMediaStreamSource(MIC.stream);
+  MIC.node = MIC.ctx.createScriptProcessor(4096, 1, 1);
+  MIC.node.onaudioprocess = micProcess;
+  const mute = MIC.ctx.createGain(); mute.gain.value = 0;
+  MIC.src.connect(MIC.node); MIC.node.connect(mute); mute.connect(MIC.ctx.destination);
+  MIC.on = true; MIC.floor = 0.004; micShow();
+}
+function micOff(){
+  MIC.on = false; MIC.speaking = false; MIC.buf = []; MIC.pre = [];
+  try { MIC.node && (MIC.node.onaudioprocess = null, MIC.node.disconnect()); } catch {}
+  try { MIC.stream && MIC.stream.getTracks().forEach(t => t.stop()); } catch {}
+  try { MIC.ctx && MIC.ctx.close(); } catch {}
+  MIC.stream = MIC.ctx = MIC.node = MIC.src = null; micShow();
+}
+btnMic.onclick = () => { MIC.on ? micOff() : micOn(); };
+
+/* ---------------- Telemetrie ---------------- */
+const histCT = [], histPVE = [];
+let lastPve = null;
+function bar(label, p, txt){
+  return `<div class="bar"><span>${esc(label)}</span><span class="t"><i class="${cls(p)}" style="width:${p.toFixed(1)}%"></i></span><span>${esc(txt)}</span></div>`;
+}
+function spark(id, arr, color){
+  const c = document.getElementById(id); if (!c) return;
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth * dpr, h = c.clientHeight * dpr;
+  if (!w) return;
+  c.width = w; c.height = h;
+  const x = c.getContext("2d"); x.clearRect(0, 0, w, h);
+  if (arr.length < 2) return;
+  x.beginPath();
+  arr.forEach((v, i) => { const px = i / (60 - 1) * w, py = h - v / 100 * (h - 2) - 1; i ? x.lineTo(px, py) : x.moveTo(px, py); });
+  x.strokeStyle = color; x.lineWidth = 1.5 * dpr; x.stroke();
+  x.lineTo((arr.length - 1) / 59 * w, h); x.lineTo(0, h); x.closePath();
+  x.fillStyle = color.replace("rgb(", "rgba(").replace(")", ",.15)"); x.fill();
+}
+function renderTele(t){
+  const ct = t.ct || {}, hz = t.hermes || {};
+  histCT.push(ct.cpu || 0); if (histCT.length > 60) histCT.shift();
+  const memP = pct(ct.mem_used, ct.mem_total), diskP = pct(ct.disk_used, ct.disk_total), swapP = pct(ct.swap_used, ct.swap_total);
+  let html = `<div class="blk"><h3><span class="dot ok"></span>${esc(ct.host || "CT 400")}<small>CT 400 · ${ct.cores || "?"} Kerne</small></h3>
+    ${bar("CPU", ct.cpu || 0, (ct.cpu || 0).toFixed(1) + " %")}
+    ${bar("RAM", memP, fmtB(ct.mem_used) + " / " + fmtB(ct.mem_total))}
+    ${bar("Swap", swapP, fmtB(ct.swap_used))}
+    ${bar("Platte", diskP, fmtB(ct.disk_used) + " / " + fmtB(ct.disk_total))}
+    <canvas class="spark" id="spCT"></canvas>
+    <div class="kv"><span>Last</span><b>${(ct.load || []).map(v => v.toFixed(2)).join(" · ")}</b>
+    <span>Netz</span><b>↓ ${fmtB(ct.net_rx)}/s · ↑ ${fmtB(ct.net_tx)}/s</b>
+    <span>Laufzeit</span><b>${fmtUp(ct.uptime)}</b>
+    <span>Hermes</span><b class="${hz.ok && hz.gateway_state === "running" ? "ok" : "bad"}">${hz.ok ? esc(hz.gateway_state) + " · v" + esc(hz.version) + " · Agenten " + esc(hz.active_agents) : "nicht erreichbar"}</b></div></div>`;
+  html += `<div id="pveBlk"></div>`;
+  $("#teleBody").innerHTML = html;
+  renderPveNode();
+  spark("spCT", histCT, "rgb(64,200,255)");
+  $("#srcTele").textContent = "live " + hhmm(ct.ts);
+  const hOk = hz.ok && hz.gateway_state === "running";
+  $("#hDot").className = "dot " + (hOk ? "ok" : "bad");
+  $("#hTxt").textContent = hOk ? "Hermes online" : "Hermes offline";
+  $("#srcFace").textContent = hOk ? "Hermes online" : "Hermes offline";
+}
+function renderPveNode(){
+  const box = document.getElementById("pveBlk"); if (!box || !lastPve) return;
+  if (!lastPve.ok){ box.innerHTML = `<div class="blk"><h3><span class="dot bad"></span>pve</h3><span class="bad">${esc(lastPve.error)}</span></div>`; return; }
+  box.innerHTML = (lastPve.nodes || []).map(n => `<div class="blk"><h3><span class="dot ${n.status === "online" ? "ok" : "bad"}"></span>${esc(n.name)}<small>Proxmox-Host · ${n.cores || "?"} Kerne</small></h3>
+    ${bar("CPU", n.cpu, n.cpu.toFixed(1) + " %")}
+    ${bar("RAM", pct(n.mem_used, n.mem_total), fmtB(n.mem_used) + " / " + fmtB(n.mem_total))}
+    ${bar("Root", pct(n.disk_used, n.disk_total), fmtB(n.disk_used) + " / " + fmtB(n.disk_total))}
+    ${(n.storages || []).map(st => bar(st.name, pct(st.used, st.total), fmtB(st.used) + " / " + fmtB(st.total))).join("")}
+    <canvas class="spark" id="spPVE"></canvas>
+    <div class="kv"><span>Last</span><b>${esc((n.load || []).join(" · "))}</b><span>Laufzeit</span><b>${fmtUp(n.uptime)}</b><span>Version</span><b>${esc(n.pveversion)}</b></div></div>`).join("");
+  spark("spPVE", histPVE, "rgb(167,139,250)");
+}
+
+/* ---------------- Homelab ---------------- */
+function renderLab(p){
+  lastPve = p;
+  if (p.ok && p.nodes && p.nodes[0]){ histPVE.push(p.nodes[0].cpu); if (histPVE.length > 60) histPVE.shift(); }
+  renderPveNode();
+  $("#srcLab").textContent = p.ok ? "live " + hhmm(p.ts) : "Fehler";
+  if (!p.ok){ $("#labList").innerHTML = `<span class="bad">Proxmox-API: ${esc(p.error)}</span>`; $("#labChips").innerHTML = ""; return; }
+  const g = p.guests || [];
+  const run = g.filter(x => x.status === "running");
+  const c = t => g.filter(x => x.type === t).length, cr = t => run.filter(x => x.type === t).length;
+  $("#labChips").innerHTML = `<span class="chip">LXC ${cr("lxc")}/${c("lxc")} an</span><span class="chip">VM ${cr("qemu")}/${c("qemu")} an</span><span class="chip">${g.length - run.length} aus</span>`;
+  const f = $("#labFilter").value.trim().toLowerCase();
+  const rows = g.filter(x => !f || String(x.vmid).includes(f) || (x.name || "").toLowerCase().includes(f));
+  $("#labList").innerHTML = rows.map(x => {
+    const on = x.status === "running", mp = pct(x.mem, x.maxmem), dp = pct(x.disk, x.maxdisk);
+    return `<div class="g ${on ? "" : "off"}" title="${esc(x.name)} · ${esc(x.status)} · RAM ${fmtB(x.mem)} / ${fmtB(x.maxmem)} · Platte ${fmtB(x.disk)} / ${fmtB(x.maxdisk)}">
+      <span class="dot ${on ? "ok" : ""}"></span><span>${x.vmid}</span><span class="n">${esc(x.name)} <span class="ty">${x.type === "qemu" ? "VM" : "LXC"}</span></span>
+      <span>${on ? x.cpu.toFixed(0) + "%" : "–"}</span><span class="mini" title="RAM ${mp.toFixed(0)} %"><i style="width:${mp.toFixed(0)}%"></i></span><span class="mini" title="Platte ${dp.toFixed(0)} %"><i style="width:${dp.toFixed(0)}%"></i></span></div>`;
+  }).join("");
+  $("#labList").innerHTML = rows.length ? `<div class="g hd"><span title="läuft / aus"></span><span>ID</span><span>Name · Typ</span><span>CPU</span><span>RAM</span><span>Platte</span></div>` + $("#labList").innerHTML : `<span class="muted">Keine Treffer</span>`;
+}
+$("#labFilter").addEventListener("input", () => lastPve && renderLab(lastPve));
+
+/* ---------------- Wächter ---------------- */
+function renderGuard(gd){
+  const L2 = { ok:"ALLES GRÜN", warn:"WARNUNG", bad:"STÖRUNG", unknown:"PRÜFE …" };
+  const lv = gd.level || "unknown";
+  let html = `<div class="lvl ${lv}"><span class="dot ${lv}"></span>${L2[lv] || lv}<span class="muted" style="margin-left:auto;font:11px var(--mono)">${(gd.alerts || []).length} Meldungen</span></div>`;
+  if ((gd.alerts || []).length) html += `<div class="blk">${gd.alerts.map(a => `<div class="alert"><span class="dot ${a.level}"></span><span>${esc(a.text)}</span></div>`).join("")}</div>`;
+  html += renderOpenvas(gd.openvas);
+  html += renderSec(gd.secupd);
+  $("#guardBody").innerHTML = html;
+  $("#srcGuard").textContent = "live " + hhmm(gd.ts);
+  $("#gDot").className = "dot " + (lv === "unknown" ? "" : lv);
+  face.dataset.alarm = lv === "bad" ? "1" : "0";
+}
+
+/* ---------------- Security-Updates ---------------- */
+function renderSec(su){
+  const head = `<h3>Security-Updates<small>Debian trixie-security</small></h3>`;
+  if (!su || !su.ok) return `<div class="blk">${head}<span class="muted">${esc((su && su.error) || "noch nicht abgeglichen")}</span></div>`;
+  const key = h => h.ok ? (h.n || 0) : 1e9;
+  const hs = (su.hosts || []).slice().sort((x, y) => key(y) - key(x) || x.host.localeCompare(y.host));
+  const tot = hs.reduce((s, h) => s + (h.ok ? h.n || 0 : 0), 0);
+  const nh = hs.filter(h => h.ok && h.n).length;
+  const age = su.inv_mtime ? Math.round((Date.now() / 1000 - su.inv_mtime) / 3600) + " h alt" : "–";
+  let out = `<div class="blk">${head}
+    <div class="kv"><span>Offen</span><b class="${tot ? "warn" : "ok"}">${tot} Pakete auf ${nh} von ${hs.length} Hosts</b>
+    <span>Inventar</span><b>${esc(su.stand || "?")} · ${age}</b>
+    <span>Abgleich</span><b>${hhmm(su.ts)}</b></div>
+    <div class="g hd su"><span></span><span>Host</span><span>Offen</span><span>Pakete</span></div>`;
+  out += hs.map(h => {
+    const lv = !h.ok ? "bad" : h.n ? "warn" : "ok";
+    const pk = h.pkgs || [];
+    const list = h.ok ? (h.n ? pk.map(p => p.pkg).join(", ") + (h.n > pk.length ? " …" : "") : "aktuell") : (h.error || "Fehler");
+    const tip = h.ok && h.n ? pk.map(p => p.pkg + " " + p.have + " → " + p.new).join(", ") + (h.n > pk.length ? " …" : "") : list;
+    return `<div class="g su" title="${esc(tip)}"><span class="dot ${lv}"></span><span class="n">${esc(h.host)}</span>
+      <span class="${h.n ? "warn" : ""}">${h.ok ? h.n : "!"}</span><span class="pk">${esc(list)}</span></div>`;
+  }).join("");
+  return out + `<div class="muted" style="font-size:11px;margin-top:6px">Fahre über einen Host für die Versionen. Abhilfe: apt update &amp;&amp; apt full-upgrade im Container.</div></div>`;
+}
+
+/* ---------------- OpenVAS ---------------- */
+function renderOpenvas(ov){
+  if (!ov) return "";
+  const head = `<h3>CVE-Scan<small>OpenVAS · CT 117 · alle 15 min</small></h3>`;
+  const ts = ov.tasks || [];
+  if (!ts.length) return `<div class="blk">${head}<span class="muted">${esc(ov.error || "noch keine Daten")}</span></div>`;
+  const sum = k => ts.reduce((a, t) => a + ((t.counts || {})[k] || 0), 0);
+  const day = s => s ? s.slice(8, 10) + "." + s.slice(5, 7) + ". " + s.slice(11, 16) : "nie";
+  const sv = x => x == null || x < 0 ? "–" : x.toFixed(1);
+  const sl = x => x >= 9 ? "bad" : x >= 7 ? "bad" : x >= 4 ? "warn" : "ok";
+  let out = `<div class="blk">${head}`;
+  if (!ov.ok) out += `<div class="alert"><span class="dot warn"></span><span>Abruf fehlgeschlagen: ${esc(ov.error || "?")} (Stand ${hhmm(ov.ts)})</span></div>`;
+  out += `<div class="kv"><span>Kritisch</span><b class="${sum("critical") ? "bad" : "ok"}">${sum("critical")}</b>
+    <span>Hoch</span><b class="${sum("high") ? "bad" : "ok"}">${sum("high")}</b>
+    <span>Mittel</span><b class="${sum("medium") ? "warn" : "ok"}">${sum("medium")}</b>
+    <span>Niedrig</span><b>${sum("low")}</b></div>
+    <div class="g hd ov"><span></span><span>Scan</span><span title="kritisch">Krit</span><span title="hoch">Hoch</span><span title="mittel">Mit</span><span title="niedrig">Nie</span><span>Letzter</span></div>`;
+  out += ts.map(t => {
+    const c = t.counts || {};
+    const run = /Running|Requested|Queued/.test(t.status);
+    const lv = c.critical || c.high ? "bad" : c.medium ? "warn" : run ? "warn" : t.last ? "ok" : "";
+    const tip = `${t.scanner} · ${t.status}${t.schedule ? " · Zeitplan: " + t.schedule : ""} · ${t.reports} Berichte`;
+    return `<div class="g ov" title="${esc(tip)}"><span class="dot ${lv}"></span><span class="n">${esc(t.name)}</span>
+      <span class="${c.critical ? "bad" : ""}">${c.critical || 0}</span><span class="${c.high ? "bad" : ""}">${c.high || 0}</span>
+      <span class="${c.medium ? "warn" : ""}">${c.medium || 0}</span><span class="i">${c.low || 0}</span>
+      <span class="i">${run ? esc(t.status) : esc(day(t.last && (t.last.end || t.last.ts)))}</span></div>`;
+  }).join("");
+  if ((ov.top || []).length) {
+    out += `<div class="g hd ot" style="margin-top:6px"><span></span><span>CVSS</span><span>Schwerste Funde</span><span>Host</span></div>`;
+    out += ov.top.map(r => `<div class="g ot" title="${esc(r.name + " · " + r.port + " · " + day(r.time))}"><span class="dot ${sl(r.severity)}"></span>
+      <span class="${sl(r.severity) === "ok" ? "i" : sl(r.severity)}">${sv(r.severity)}</span><span class="n">${esc(r.name)}</span><span class="i">${esc(r.host)}</span></div>`).join("");
+  }
+  return out + `</div>`;
+}
+
+/* ---------------- Notebook ---------------- */
+const histNB = [];
+let lastNb = null;
+function renderNb(d){
+  lastNb = d;
+  if (d.ok){ histNB.push((d.nb || {}).cpu || 0); if (histNB.length > 60) histNB.shift(); }
+  renderNbBlk();
+}
+function renderNbBlk(){
+  const box = document.getElementById("nbBlk"); if (!box || !lastNb) return;
+  const d = lastNb;
+  if (!d.ok){
+    box.innerHTML = `<div class="blk"><h3><span class="dot"></span>Notebook<small>offline</small></h3><span class="muted">${esc(d.error || "nicht erreichbar")}${d.last_seen ? " · zuletzt gesehen " + hhmm(d.last_seen) : ""}</span></div>`;
+    return;
+  }
+  const n = d.nb || {}, b = n.battery;
+  const disks = (n.disks || []).map(k => bar(k.mount === "/" ? "Platte" : k.mount, pct(k.used, k.total), fmtB(k.used) + " / " + fmtB(k.total))).join("");
+  const akku = b ? `${b.percent} % · ${esc(b.state)}${n.ac ? " · Netzteil" : ""}` : (n.ac ? "Netzteil" : "–");
+  box.innerHTML = `<div class="blk"><h3><span class="dot ok"></span>${esc(n.host || "Notebook")}<small>Notebook · ${n.cores || "?"} Kerne</small></h3>
+    ${bar("CPU", n.cpu || 0, (n.cpu || 0).toFixed(1) + " %")}
+    ${bar("RAM", pct(n.mem_used, n.mem_total), fmtB(n.mem_used) + " / " + fmtB(n.mem_total))}
+    ${disks}
+    ${b ? bar("Akku", b.percent, akku) : ""}
+    <canvas class="spark" id="spNB"></canvas>
+    <div class="kv"><span>Last</span><b>${(n.load || []).map(v => v.toFixed(2)).join(" · ")}</b>
+    <span>Temp.</span><b>${n.temp_max != null ? n.temp_max.toFixed(0) + " °C" : "–"}</b>
+    <span>Netz</span><b>${(n.net || []).map(x => esc(x.if) + " " + esc(x.ip)).join(" · ") || "–"}</b>
+    <span>Laufzeit</span><b>${fmtUp(n.uptime)}</b>
+    <span>Top</span><b>${(n.top || []).slice(0, 3).map(p => esc(p.name) + " " + p.cpu.toFixed(0) + "%").join(" · ")}</b></div></div>`;
+  spark("spNB", histNB, "rgb(52,211,153)");
+}
+
+/* ---------------- Aufgaben & Sitzungen ---------------- */
+function ago(ts){
+  if (!ts) return "–";
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  return s < 60 ? Math.round(s) + " s" : s < 3600 ? Math.round(s / 60) + " min" : s < 86400 ? (s / 3600).toFixed(1).replace(".", ",") + " h" : Math.round(s / 86400) + " d";
+}
+/* Fertige und blockierte Karten als Meldung im Chat (und vorgelesen): Hermes berichtet sie nur in der Verteiler-Sitzung. */
+function kbEvents(w){
+  const evs = w.events || [], keys = evs.map(e => e.id + ":" + e.kind + ":" + e.ts);
+  const seen = LS.get("siggi.kb.seen", null);
+  if (!Array.isArray(seen)){ LS.set("siggi.kb.seen", keys); return; }   // erster Start: nichts nachträglich melden
+  const fresh = evs.filter((e, i) => !seen.includes(keys[i]));
+  if (!fresh.length) return;
+  LS.set("siggi.kb.seen", keys.concat(seen).slice(0, 80));
+  fresh.reverse().forEach(e => {
+    const done = e.kind === "done", who = e.assignee || "Spezialist";
+    const text = (done ? "✅ **" + who + "** ist fertig: " : "⛔ **" + who + "** braucht dich: ") + e.title + (e.text ? "\n" + e.text : "");
+    addMsg("assistant", text);
+    hist.push({ role:"assistant", content:text }); hist = hist.slice(-40);
+    try { sessionStorage.setItem("siggi.chat", JSON.stringify(hist)); } catch {}
+    sayQ.push(who.replace(/-/g, " ") + (done ? " ist fertig: " : " braucht dich: ") + e.title + ".");
+  });
+}
+function renderWork(w){
+  $("#srcWork").textContent = w.ok ? "live " + hhmm(w.ts) : "Fehler";
+  if (!w.ok){ $("#workBody").innerHTML = `<span class="bad">${esc(w.error || "nicht lesbar")}</span>`; return; }
+  try { kbEvents(w); } catch {}
+  const kb = w.kanban || [], bots = w.bots || [];
+  const stale = k => k.status === "running" && k.hb && Date.now() / 1000 - k.hb > 600;
+  let html = "";
+  if (bots.length) html += `<div class="blk"><h3>Spezialisten<small>${w.done24 != null ? w.done24 + " Karten in 24 h erledigt" : ""}</small></h3>` + bots.map(b => {
+      const lv = b.state === "blocked" ? "bad" : b.state === "running" ? "warn" : b.state === "ready" ? "warn" : b.state === "fehlt" ? "" : "ok";
+      const txt = b.state === "idle" ? "frei" : b.state === "fehlt" ? "nicht angelegt" : (b.state === "running" ? "arbeitet: " : b.state === "ready" ? "wartet auf Start: " : "blockiert: ") + b.task + (b.n > 1 ? " (+" + (b.n - 1) + ")" : "");
+      return `<div class="chk" title="${esc(txt)}"><span class="dot ${lv}"></span><span>${esc(b.name)} <span class="i">${esc(txt)}</span></span></div>`; }).join("") + `</div>`;
+  html += `<div class="blk"><h3>Kanban<small>${kb.length} offen</small></h3>` + (kb.length ? kb.map(k => `<div class="chk"><span class="dot ${stale(k) || k.status === "blocked" ? "bad" : k.status === "running" ? "warn" : ""}"></span><span>${esc(k.title)} <span class="i">${esc(k.status)}${k.assignee ? " · " + esc(k.assignee) : ""}${stale(k) ? " · hängt?" : ""}</span></span><span class="i">${k.status === "running" && k.hb ? "♥ " + ago(k.hb) : k.since ? ago(k.since) : ""}</span></div>`).join("") : `<span class="muted">Keine offenen Karten.</span>`) + `</div>`;
+  $("#workBody").innerHTML = html;
+}
+
+/* ---------------- Anthropic-Kontingent ---------------- */
+function anthReset(iso){
+  if (!iso) return "–";
+  const d = new Date(iso); if (isNaN(d)) return "–";
+  const t = d.toLocaleTimeString("de-DE", {hour:"2-digit", minute:"2-digit"});
+  const day = new Date(); day.setHours(0, 0, 0, 0);
+  const diff = Math.round((new Date(d).setHours(0, 0, 0, 0) - day) / 86400000);
+  return (diff === 0 ? "heute " : diff === 1 ? "morgen " : d.toLocaleDateString("de-DE", {weekday:"short"}) + " ") + t;
+}
+function anthBar(label, w){
+  if (!w) return `<div class="bar"><span>${esc(label)}</span><span class="t"></span><span>–</span></div>`;
+  const p = Math.max(0, Math.min(100, w.pct)), c = p >= 95 ? "bad" : p >= 80 ? "warn" : "";
+  return `<div class="bar"><span>${esc(label)}</span><span class="t"><i class="${c}" style="width:${p.toFixed(1)}%"></i></span><span>${p.toFixed(0)} % · Reset ${esc(anthReset(w.resets_at))}</span></div>`;
+}
+function renderAnth(a){
+  $("#srcAnth").textContent = a.ok ? "live " + hhmm(a.ts) : "Fehler";
+  const tp = (id, w) => { const e = $(id); if (!e) return; if (!w){ e.textContent = "–"; e.className = ""; return; }
+    const p = Math.max(0, Math.min(100, w.pct)); e.textContent = p.toFixed(0) + " %"; e.className = p >= 95 ? "bad" : p >= 80 ? "warn" : ""; };
+  tp("#anthTop5", a.five_hour); tp("#anthTopW", a.seven_day);
+  const at = $("#anthTop"); if (at) at.title = "Anthropic-Kontingent · 5 Std.: Reset " + anthReset(a.five_hour && a.five_hour.resets_at)
+    + " · Woche: Reset " + anthReset(a.seven_day && a.seven_day.resets_at) + (a.ok ? "" : " · alter Stand");
+  if (!a.five_hour && !a.seven_day){ $("#anthBody").innerHTML = `<span class="bad">${esc(a.error || "keine Daten")}</span>`; return; }
+  let html = `<div class="blk">${anthBar("5 Std.", a.five_hour)}${anthBar("Woche", a.seven_day)}`;
+  if (a.extra && a.extra.enabled) html += anthBar("Extra", a.extra.pct != null ? {pct:+a.extra.pct} : null);
+  if (!a.ok) html += `<div class="muted" style="font-size:11px">Alter Stand · ${esc(a.error)}</div>`;
+  $("#anthBody").innerHTML = html + `</div>`;
+}
+
+/* ---------------- Abfragen ---------------- */
+function poll(fn, ms){ const run = async () => { try { await fn(); } catch (e) {} setTimeout(run, ms); }; run(); }
+async function boot(){
+  if (!TOKEN){ askToken(); return; }
+  try { const lay = await (await api("/api/layout")).json(); if (lay && lay.panels){ mergeLayout(lay.panels); applyAll(); sizeRing(); } if (lay && lay.face) mergeCal(lay.face); } catch {}
+  if (started) return; started = true;
+  poll(async () => renderTele(await (await api("/api/telemetry")).json()), 3000);
+  poll(async () => renderLab(await (await api("/api/proxmox")).json()), 10000);
+  poll(async () => renderGuard(await (await api("/api/guard")).json()), 15000);
+  poll(async () => renderWork(await (await api("/api/work")).json()), 5000);
+  poll(async () => renderAnth(await (await api("/api/anthropic")).json()), 60000);
+}
+setInterval(() => { $("#clock").textContent = new Date().toLocaleTimeString("de-DE", {hour:"2-digit", minute:"2-digit"}); }, 1000);
+boot();
+</script>
+<script type="importmap">{ "imports": { "three": "/3d/three/build/three.module.js", "three/addons/": "/3d/three/examples/jsm/" } }</script>
+<script type="module" src="/3d/siggi3d.mjs?v=7"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Laufzeitdaten und Geheimnisse, nie ins Repo
+data/
+cockpit.env
+*.env
+__pycache__/
+*.pyc
+# alte Sicherungen: Versionen stehen ab jetzt im git
+*.bak*
+*.vor-*
+*.orig

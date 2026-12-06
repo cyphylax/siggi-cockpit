@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kanban Board - Siggi Cockpit</title>
+<style>
+:root{
+  --bg:#05091a; --bg2:#0a1530; --panel:rgba(10,22,52,.86); --head:rgba(16,40,82,.92);
+  --line:rgba(64,200,255,.28); --line-hi:rgba(64,200,255,.75);
+  --text:#d8f0ff; --muted:#7ea6c4; --cyan:#40c8ff; --violet:#a78bfa;
+  --ok:#4ade80; --warn:#fbbf24; --bad:#f87171;
+  --sans:system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:linear-gradient(140deg,var(--bg) 0%,var(--bg2) 60%,#102048 100%) fixed;color:var(--text);font:14px/1.4 var(--sans);overflow:hidden}
+button,input{font:inherit;color:inherit}
+
+#tokDlg{
+  display:none;
+  position:fixed;inset:0;background:rgba(0,0,0,.7);
+  align-items:center;justify-content:center;z-index:100
+}
+#tokDlg::part(dialog){
+  background:var(--panel);border:1px solid var(--line);
+  border-radius:8px;padding:20px;min-width:320px;max-width:400px
+}
+.tok-title{font-size:16px;font-weight:600;margin-bottom:12px}
+.tok-in{background:rgba(0,0,0,.4);border:1px solid var(--line);border-radius:4px;padding:8px;font:13px var(--sans);color:var(--text);width:100%}
+.tok-btns{display:flex;gap:8px;margin-top:12px;justify-content:flex-end}
+.tok-btn{background:var(--cyan);color:var(--bg);border:none;height:28px;padding:0 12px;border-radius:4px;cursor:pointer;font:12px var(--mono);font-weight:600}
+.tok-btn:hover{background:rgba(64,200,255,.9)}
+
+#top{height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line);background:rgba(5,9,26,.7)}
+#top .title{font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan);margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#top .stat{display:flex;align-items:center;gap:6px;font:12px var(--mono);color:var(--muted);white-space:nowrap}
+.hbtn{background:transparent;border:1px solid var(--line);color:var(--cyan);height:30px;min-width:34px;padding:0 8px;border-radius:4px}
+.hbtn:hover{border-color:var(--line-hi);background:rgba(64,200,255,.08)}
+
+#desk{position:relative;height:calc(100% - 48px);display:flex;flex-direction:column}
+#board{flex:1;overflow:auto;padding:12px;display:flex;gap:16px;overflow-x:auto;overflow-y:hidden}
+.column{flex:0 0 280px;background:var(--panel);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column}
+.column-header{background:var(--head);padding:8px 12px;border-bottom:1px solid var(--line);font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}
+.column-body{flex:1;overflow-y:auto;padding:8px;gap:8px;display:flex;flex-direction:column}
+.card{background:rgba(10,22,52,.6);border:1px solid var(--line);border-radius:6px;padding:10px;cursor:grab;transition:transform .1s,box-shadow .1s}
+.card:hover{box-shadow:0 4px 16px rgba(0,0,0,.4);transform:translateY(-2px)}
+.card:active{cursor:grabbing;transform:translateY(-1px)}
+.card-header{font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card-key{font-size:12px;line-height:1.35;color:var(--text);opacity:.85;margin:0 0 7px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card-key.bad{color:#ff9aa8;opacity:1}.card-key.ok{color:#9ff0c0;opacity:1}.card-key.warn{color:#ffd27a;opacity:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;font:11px var(--mono)}
+.chip{padding:3px 8px;border-radius:10px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.chip.st{color:var(--bg);border:none;font-weight:700}
+.chip.s-done{background:var(--ok)}.chip.s-blocked{background:var(--bad)}.chip.s-running{background:var(--warn)}.chip.s-todo,.chip.s-ready,.chip.s-triage,.chip.s-review{background:var(--cyan)}
+.box{border-radius:6px;padding:10px 12px;margin:0 0 12px;white-space:pre-wrap;font-size:14px;line-height:1.45}
+.box h5{margin:0 0 4px;font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+.box.res{background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.4)}
+.box.ask{background:rgba(255,90,110,.12);border:1px solid rgba(255,90,110,.45)}
+.box.err{background:rgba(255,90,110,.1);border:1px solid rgba(255,90,110,.35)}
+details.fold{margin:0 0 10px;border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+details.fold summary{cursor:pointer;font:12px var(--mono);color:var(--cyan)}
+details.fold .fb{margin-top:8px;white-space:pre-wrap;font-size:13px;line-height:1.45}
+details.fold .run{margin:6px 0;padding:6px 8px;background:rgba(0,0,0,.25);border-radius:4px;font-size:12px}
+
+/* Barrierefreiheit: Kommentarformular, Fokus, Mindestgrößen (WCAG 2.2: Kontrast >= 4.5:1, Ziele >= 44 px) */
+:focus-visible{outline:3px solid #ffd84d;outline-offset:2px}
+.card:focus-visible{outline:3px solid #ffd84d;outline-offset:2px}
+#commentForm{display:flex;flex-direction:column;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+#commentForm label{font:600 14px var(--sans);color:var(--text)}
+#commentInput{width:100%;min-height:110px;resize:vertical;background:#0b1736;color:#f2f9ff;border:2px solid #7fb4d6;border-radius:6px;padding:10px 12px;font:16px/1.5 var(--sans)}
+#commentInput::placeholder{color:#a9c4d8;opacity:1}
+#commentInput:focus{border-color:#ffd84d;outline:none;box-shadow:0 0 0 3px rgba(255,216,77,.35)}
+#commentHint{font:13px var(--sans);color:#b7d0e2}
+#submitComment{min-height:46px;padding:0 20px;background:#40c8ff;color:#04101f;border:2px solid #40c8ff;border-radius:6px;cursor:pointer;font:700 16px var(--sans);align-self:flex-start}
+#submitComment:hover{background:#7fdcff;border-color:#7fdcff}
+#submitComment:disabled{background:#3b516a;border-color:#3b516a;color:#e6f1fa;cursor:progress}
+#commentStatus{min-height:22px;font:600 14px var(--sans);color:#9ff0c0}
+#commentStatus.err{color:#ffb4bf}
+#btnCloseDetail{position:absolute;top:8px;right:8px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:transparent;color:#d8f0ff;border:2px solid transparent;border-radius:6px;cursor:pointer;font:400 30px/1 var(--sans)}
+#btnCloseDetail:hover{background:#17376b;border-color:#7fb4d6}
+.card-detail{padding-top:22px}
+#cardDetail{display:none}
+#cardContent h3{padding-right:48px}
+#btnUnblock{min-height:44px!important;font:700 15px var(--sans)!important}
+.card-head{margin:0 0 12px}
+@media (prefers-reduced-motion:reduce){.card{transition:none}.card:hover{transform:none}}
+.card-id{font:10px var(--mono);color:var(--muted);opacity:.7}
+.card-meta{display:flex;gap:8px;align-items:center;font:11px var(--mono);color:var(--muted)}
+.priority-badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600}
+.p1{background:rgba(120,70,255,.2);color:#c4b5fd}
+.p2{background:rgba(59,130,246,.2);color:#93c5fd}
+.p3{background:rgba(16,185,129,.2);color:#86efac}
+
+.card-detail{background:rgba(10,22,52,.9);border:1px solid var(--line-hi);border-radius:8px;padding:16px;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(720px,94vw);max-height:88%;overflow:auto;z-index:100}
+.card-back{background:var(--head);padding:8px 12px;border-bottom:1px solid var(--line);font-size:11px;color:var(--muted)}
+.card-back:hover{color:var(--cyan)}
+
+#comment-form{display:flex;flex-direction:column;gap:6px;margin-top:12px;padding-top:8px;border-top:1px solid var(--line)}
+#comment-input{width:100%;background:rgba(0,0,0,.4);border:1px solid var(--line);border-radius:4px;padding:8px;font:13px var(--sans);color:var(--text)}
+#comment-input:focus{outline:none;border-color:var(--cyan)}
+#submit-comment{background:var(--cyan);color:var(--bg);border:none;height:28px;padding:0 12px;border-radius:4px;cursor:pointer;font:12px var(--mono);font-weight:600}
+#submit-comment:hover{background:rgba(64,200,255,.9)}
+
+.comment-item{background:rgba(10,22,52,.4);border-left:3px solid var(--cyan);padding:8px;margin:6px 0}
+.comment-author{font:11px var(--mono);color:var(--cyan);margin-bottom:4px}
+.comment-body{font:13px;color:var(--text);white-space:pre-wrap}
+
+/* Status colors */
+.status-triage{border-left-color:#a78bfa}
+.status-todo{border-left-color:#60a5fa}
+.status-ready{border-left-color:#4ade80}
+.status-running{border-left-color:#fbbf24}
+.status-blocked{border-left-color:#f87171}
+.status-review{border-left-color:#a855f7}
+.status-done{border-left-color:#34d399}
+
+.col-triage .card{border-left:3px solid var(--violet)}
+.col-todo .card{border-left:3px solid var(--cyan)}
+.col-ready .card{border-left:3px solid var(--ok)}
+.col-running .card{border-left:3px solid var(--warn)}
+.col-blocked .card{border-left:3px solid var(--bad)}
+.col-review .card{border-left:3px solid var(--violet)}
+.col-done .card{border-left:3px solid var(--ok)}
+
+.drag-over{background:rgba(64,200,255,.1)}
+.dialog-open{background:rgba(64,200,255,.2)}
+
+@media (max-width:899px){
+  #board{flex-direction:column}
+  .column{flex:0 0 auto;width:100%;max-height:40vh}
+}
+</style>
+</head>
+<body>
+<header id="top">
+  <a class="hbtn" id="btnBack" href="/" title="Zurück zum Cockpit" aria-label="Zurück zum Cockpit" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap">⟵ Cockpit</a>
+  <div class="title">Kanban Board</div>
+  <span class="stat" title="Refresh"><button class="hbtn" id="btnRefresh">↻</button></span>
+  <span class="stat clock" id="clock">--:--</span>
+</header>
+
+<main id="desk">
+  <div id="board"></div>
+</main>
+
+<div id="cardDetail" class="card-detail" role="dialog" aria-modal="true" aria-label="Kartendetails" tabindex="-1">
+  <button type="button" id="btnCloseDetail" aria-label="Karte schließen (Escape)">×</button>
+  <div id="cardContent"></div>
+  <form id="commentForm" class="comment-form">
+    <label for="commentInput">Kommentar an die Karte</label>
+    <textarea id="commentInput" rows="4" aria-describedby="commentHint flowHint commentStatus" placeholder="Zum Beispiel: Freigabe erteilt, bitte Variante B umsetzen"></textarea>
+    <div id="commentHint">Senden mit der Schaltfläche oder mit Strg+Enter.</div>
+    <div id="flowHint" style="font:14px/1.45 var(--sans);color:#d8f0ff;background:rgba(64,200,255,.10);border:1px solid var(--line);border-radius:6px;padding:8px 10px"></div>
+    <button type="submit" id="submitComment">Kommentar speichern</button>
+    <div id="commentStatus" role="status" aria-live="polite"></div>
+  </form>
+</div>
+
+<div id="overlay" style="position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;z-index:50"></div>
+
+<!-- Token Dialog -->
+<dialog id="tokDlg">
+  <div class="tok-title">Cockpit-Token erforderlich</div>
+  <p style="margin:0 0 8px;color:var(--muted);font-size:13px">
+    Diese Seite benötigt ein Token für API-Zugriff. Das Token ist in <code>~/cockpit/cockpit.env</code> definiert (COCKPIT_TOKEN).
+  </p>
+  <input type="password" id="tokIn" class="tok-in" placeholder="Token einfügen..." autocomplete="off">
+  <div class="tok-btns">
+    <button class="tok-btn" id="tokCancel">Abbrechen</button>
+    <button class="tok-btn" id="tokOK">OK</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+
+// LocalStorage helper
+const LS = {
+  get: (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch(e) { return d; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
+};
+
+// Token state
+let TOKEN = LS.get("siggi.token", "");
+let tokenPrompted = false;
+
+// Show token dialog
+function askToken() {
+  const d = $("#tokDlg");
+  d.showModal();
+}
+
+// Token dialog handlers
+$("#tokOK").addEventListener("click", () => {
+  TOKEN = $("#tokIn").value.trim();
+  if (TOKEN) {
+    LS.set("siggi.token", TOKEN);
+    $("#tokIn").value = "";
+    loadBoard();
+  }
+  d.close();
+});
+
+$("#tokCancel").addEventListener("click", () => {
+  $("#tokIn").value = "";
+  $("#tokDlg").close();
+});
+
+// Status column order
+const STATUS_ORDER = ["triage", "todo", "ready", "running", "blocked", "review", "done"];
+const STATUS_LABELS = {
+  "triage": "Triage",
+  "todo": "Zu tun",
+  "ready": "Bereit",
+  "running": "In Arbeit",
+  "blocked": "Blockiert",
+  "review": "Review",
+  "done": "Erledigt"
+};
+
+// API call with token
+async function api(path, opt = {}) {
+  const r = await fetch(path, Object.assign({}, opt, { 
+    cache:"no-store", 
+    headers: Object.assign({}, opt.headers || {}, { 
+      Authorization: "Bearer " + TOKEN 
+    }) 
+  }));
+  if (r.status === 401) {
+    if (!tokenPrompted) {
+      tokenPrompted = true;
+      askToken();
+    }
+    throw new Error("unauthorized");
+  }
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r;
+}
+
+async function loadBoard() {
+  if (!TOKEN) {
+    askToken();
+    return;
+  }
+  try {
+    const board = await (await api("/api/board")).json();
+    renderBoard(board.board || board);
+  } catch(e) {
+    console.error("Failed to load board:", e);
+    $("#board").innerHTML = "<div class='empty-state' style='padding:20px;color:var(--muted)'>Fehler beim Laden des Boards: " + e.message + "</div>";
+  }
+}
+
+function formatDate(ts) {
+  if (!ts) return "";
+  const d = new Date(ts * 1000);
+  return d.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+function renderBoard(board) {
+  const boardEl = $("#board");
+  boardEl.innerHTML = "";
+  
+  STATUS_ORDER.forEach(status => {
+    const tasks = board[status] || [];
+    const col = document.createElement("div");
+    col.className = "column col-" + status;
+    col.dataset.status = status;
+    
+    const header = document.createElement("div");
+    header.className = "column-header";
+    header.textContent = STATUS_LABELS[status] + " (" + tasks.length + ")";
+    
+    const body = document.createElement("div");
+    body.className = "column-body";
+    body.id = "col-" + status;
+    
+    tasks.forEach(task => {
+      const card = createCard(task);
+      body.appendChild(card);
+    });
+    
+    col.appendChild(header);
+    col.appendChild(body);
+    boardEl.appendChild(col);
+  });
+  
+  setupDragAndDrop();
+}
+
+
+function ago(ts){
+  if (!ts) return "";
+  const m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
+  if (m < 1) return "gerade eben";
+  if (m < 60) return "vor " + m + " Min";
+  if (m < 60 * 36) return "vor " + Math.round(m / 60) + " Std";
+  return "vor " + Math.round(m / 1440) + " Tg";
+}
+function firstText(t, n){
+  t = String(t || "").replace(/\s+/g, " ").trim();
+  t = t.replace(/^Ziel:\s*/i, "");
+  return t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t;
+}
+// Kernzeile je Status: das Wichtigste direkt auf der Karte
+function keyLine(t){
+  if (t.status === "done"){
+    const x = firstText(t.last_summary || t.result, 170); return x ? { cls: "ok", text: "✔ " + x } : null;
+  }
+  if (t.status === "blocked"){
+    const c = t.last_comment && t.last_comment.body;
+    const x = firstText(c || t.last_summary || t.block_kind, 170); return { cls: "bad", text: "⛔ " + (x || "wartet auf Entscheidung") };
+  }
+  if (t.status === "running"){
+    const hb = t.last_heartbeat_at, stuck = hb && (Date.now() / 1000 - hb) > 600;
+    return { cls: stuck ? "bad" : "warn", text: (stuck ? "⚠ hängt, letzter Herzschlag " : "⚙ läuft seit ") + (stuck ? ago(hb) : ago(t.started_at || t.created_at).replace("vor ", "")) };
+  }
+  const x = firstText(t.body, 150); return x ? { cls: "", text: x } : null;
+}
+function dur(a, b){
+  if (!a) return ""; const m = Math.round(((b || Date.now() / 1000) - a) / 60);
+  return m < 1 ? "<1 Min" : m < 90 ? m + " Min" : Math.round(m / 60) + " Std";
+}
+
+function createCard(task) {
+  const card = document.createElement("div");
+  card.className = "card status-" + task.status;
+  card.dataset.taskId = task.id;
+  card.draggable = true;
+  card.tabIndex = 0; card.setAttribute("role", "button");
+  card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); showCardDetail(task.id); } });
+  
+  const header = document.createElement("div");
+  header.className = "card-header";
+  header.textContent = task.title || "(ohne Titel)";
+  card.appendChild(header);
+  
+  const key = keyLine(task);
+  if (key){ const k = document.createElement("div"); k.className = "card-key " + key.cls; k.textContent = key.text; card.appendChild(k); }
+
+  const meta = document.createElement("div");
+  meta.className = "card-meta";
+  
+  if (task.assignee) {
+    const assignee = document.createElement("span");
+    assignee.textContent = "👤 " + task.assignee;
+    meta.appendChild(assignee);
+  }
+  
+  if (task.priority !== undefined && task.priority > 0) {
+    const prio = document.createElement("span");
+    prio.className = "priority-badge p" + Math.min(3, task.priority);
+    prio.textContent = "P" + task.priority;
+    meta.appendChild(prio);
+  }
+  
+  if (task.comment_count) { const c = document.createElement("span"); c.textContent = "💬 " + task.comment_count; meta.appendChild(c); }
+  const age = document.createElement("span"); age.style.marginLeft = "auto";
+  age.textContent = ago(task.status === "done" ? (task.completed_at || task.created_at) : task.created_at);
+  meta.appendChild(age);
+  
+  card.appendChild(meta);
+  card.addEventListener("click", () => showCardDetail(task.id));
+  
+  return card;
+}
+
+function setupDragAndDrop() {
+  const columns = document.querySelectorAll(".column-body");
+  
+  columns.forEach(col => {
+    col.addEventListener("dragover", e => {
+      e.preventDefault();
+      col.classList.add("drag-over");
+    });
+    
+    col.addEventListener("dragleave", () => {
+      col.classList.remove("drag-over");
+    });
+    
+    col.addEventListener("drop", async e => {
+      e.preventDefault();
+      col.classList.remove("drag-over");
+      
+      const card = e.dataTransfer.getData("text/plain");
+      if (!card) return;
+      
+      const newStatus = col.dataset.status;
+      
+      try {
+        await api("/api/board/" + card + "/status", {
+          method: "PUT",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({status: newStatus})
+        });
+        loadBoard();
+      } catch (e) {
+        console.error("Status update failed:", e);
+        alert("Status konnte nicht aktualisiert werden: " + e.message);
+      }
+    });
+  });
+  
+  document.querySelectorAll(".card").forEach(card => {
+    card.addEventListener("dragstart", e => {
+      e.dataTransfer.setData("text/plain", card.dataset.taskId);
+    });
+  });
+}
+
+async function showCardDetail(taskId) {
+  const detail = $("#cardDetail");
+  const content = $("#cardContent");
+  
+  try {
+    const task = await (await api("/api/board/" + taskId)).json();
+    
+    const runs = task.runs || [], last = runs[0] || null;
+    const nCom = (task.comments || []).length;
+    let html = "<h3 style='margin:0 0 8px;font-size:17px;font-weight:600;line-height:1.3'>" + esc(task.title || "(ohne Titel)") + "</h3>";
+    html += "<div class='chips'><span class='chip st s-" + esc(task.status) + "'>" + esc(STATUS_LABELS[task.status] || task.status) + "</span>";
+    if (task.assignee) html += "<span class='chip'>👤 " + esc(task.assignee) + "</span>";
+    if (task.priority > 0) html += "<span class='chip'>P" + task.priority + "</span>";
+    html += "<span class='chip'>angelegt " + esc(ago(task.created_at)) + "</span>";
+    if (task.completed_at && task.started_at) html += "<span class='chip'>Dauer " + esc(dur(task.started_at, task.completed_at)) + "</span>";
+    else if (task.status === "running" && task.started_at) html += "<span class='chip'>läuft " + esc(dur(task.started_at)) + "</span>";
+    if (runs.length > 1) html += "<span class='chip'>" + runs.length + " Läufe</span>";
+    html += "<span class='chip card-id'>" + esc(task.id) + "</span></div>";
+
+    const res = last && (last.summary || "").trim();
+    const lastCom = nCom ? task.comments[nCom - 1] : null;
+    if (task.status === "blocked"){
+      html += "<div class='box ask'><h5>Wartet auf dich</h5>" + esc((lastCom && lastCom.body) || res || task.block_kind || "Entscheidung nötig") + "</div>";
+    }
+    if (res && task.status !== "blocked"){
+      html += "<div class='box res'><h5>Ergebnis</h5>" + esc(res) + "</div>";
+    } else if (last && last.error){
+      html += "<div class='box err'><h5>Fehler im letzten Lauf</h5>" + esc(last.error) + "</div>";
+    }
+    if (task.status === "blocked"){
+      html += "<div style='margin:0 0 12px'><button id='btnUnblock' style='background:var(--ok);color:var(--bg);border:none;height:30px;padding:0 14px;border-radius:4px;cursor:pointer;font:12px var(--mono);font-weight:600'>Ohne Kommentar freigeben</button></div>";
+    }
+    if (task.body){
+      const first = firstText(task.body, 140);
+      html += "<details class='fold'><summary>Auftrag: " + esc(first) + "</summary><div class='fb'>" + esc(task.body) + "</div></details>";
+    }
+    if (nCom || runs.length){
+      html += "<details class='fold'" + (task.status === "blocked" && nCom > 1 ? " open" : "") + "><summary>Verlauf (" + nCom + " Kommentare, " + runs.length + " Läufe)</summary><div class='fb'>";
+      (task.comments || []).forEach(c => {
+        html += "<div class='comment-item'><div class='comment-author'>" + esc(c.author || "Unbekannt") + " · " + esc(ago(c.created_at)) + "</div><div class='comment-body'>" + esc(c.body) + "</div></div>";
+      });
+      runs.slice(1).forEach(r => {
+        html += "<div class='run'><b>" + esc(r.outcome || r.status || "") + "</b> · " + esc(r.profile || "") + " · " + esc(ago(r.started_at)) + (r.summary || r.error ? "<br>" + esc(firstText(r.summary || r.error, 300)) : "") + "</div>";
+      });
+      html += "</div></details>";
+    }
+
+    content.innerHTML = html;
+    detail.dataset.taskId = taskId; detail.dataset.status = task.status; setFlow(task.status);
+    window.__lastFocus = document.activeElement;
+    detail.style.display = "block";
+    const st = $("#commentStatus"); if (st){ st.textContent = ""; st.className = ""; }
+    $("#btnCloseDetail").focus();
+    $("#overlay").style.display = "block";
+    
+    // Add unblock handler
+    if (task.status === "blocked") {
+      $("#btnUnblock").addEventListener("click", async () => {
+        const btn = $("#btnUnblock");
+        btn.disabled = true;
+        btn.textContent = "Wird gesetzt...";
+        try {
+          await api("/api/board/" + taskId + "/unblock", {method: "POST"});
+          loadBoard();
+          alert("Aufgabe wurde zurückgenommen");
+        } catch(e) {
+          console.error("Unblock failed:", e);
+          alert("Unblock fehlgeschlagen: " + e.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Ohne Kommentar freigeben";
+        }
+      });
+    }
+    
+  } catch (e) {
+    console.error("Failed to load task:", e);
+    alert("Fehler beim Laden der Karte: " + e.message);
+  }
+}
+
+async function addComment(taskId, text) {
+  try {
+    const result = await api("/api/board/" + taskId + "/comment", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({author: "web-admin", body: text})
+    });
+    return await result.json();
+  } catch (e) {
+    console.error("Failed to add comment:", e);
+    return null;
+  }
+}
+
+const FLOW = {
+  blocked: ["Antworten und weiter", "Der Agent wartet auf dich. „Antworten und weiter“ speichert deinen Text und gibt die Karte frei. Sie geht dann auf Bereit, der Agent übernimmt sie innerhalb von etwa einer Minute und liest dabei deine Antwort."],
+  running: ["Kommentar speichern", "Der Agent arbeitet gerade. Dein Kommentar wird gespeichert, die Arbeit läuft ungestört weiter. Gelesen wird er, wenn die Karte das nächste Mal übernommen wird."],
+  done: ["Kommentar speichern", "Die Karte ist erledigt. Ein Kommentar startet nichts, er dient nur der Notiz. Für Nacharbeit sag Siggi, was zu tun ist, dann entsteht eine neue Karte."],
+  _: ["Kommentar speichern", "Der Agent liest den Kommentar, sobald er die Karte übernimmt. Es ist nichts weiter nötig."]
+};
+function setFlow(st){ const f = FLOW[st] || FLOW._; $("#submitComment").textContent = f[0]; $("#flowHint").textContent = f[1]; }
+function closeDetail(){
+  $("#cardDetail").style.display = "none"; $("#overlay").style.display = "none";
+  const f = window.__lastFocus; if (f && f.focus) try { f.focus(); } catch {}
+}
+$("#commentForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const input = $("#commentInput"), status = $("#commentStatus"), btn = $("#submitComment");
+  const text = input.value.trim();
+  if (!text){ status.className = "err"; status.textContent = "Bitte zuerst einen Kommentar eingeben."; input.focus(); return; }
+  const cardId = $("#cardDetail").dataset.taskId;
+  if (!cardId){ status.className = "err"; status.textContent = "Karte nicht erkannt, bitte schließen und erneut öffnen."; return; }
+  btn.disabled = true; btn.textContent = "Speichern …"; status.className = ""; status.textContent = "";
+  const blocked = $("#cardDetail").dataset.status === "blocked";
+  let result = null, failMsg = "";
+  if (blocked){
+    try { result = await (await api("/api/board/" + cardId + "/unblock", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ reason: text }) })).json(); }
+    catch (e){ failMsg = e.message; }
+  } else result = await addComment(cardId, text);
+  btn.disabled = false; setFlow($("#cardDetail").dataset.status);
+  if (!result){ status.className = "err"; status.textContent = "Speichern fehlgeschlagen" + (failMsg ? " (" + failMsg + ")" : "") + ". Dein Text bleibt erhalten, bitte erneut versuchen."; input.focus(); return; }
+  input.value = "";
+  await showCardDetail(cardId); loadBoard();
+  const s2 = $("#commentStatus"); s2.className = ""; s2.textContent = blocked ? "Gespeichert und freigegeben. Die Karte steht jetzt auf Bereit." : "Kommentar gespeichert.";
+});
+$("#commentInput").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)){ e.preventDefault(); $("#commentForm").requestSubmit(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#cardDetail").style.display === "block") closeDetail(); });
+
+
+
+$("#btnCloseDetail").addEventListener("click", closeDetail);
+
+$("#overlay").addEventListener("click", closeDetail);
+
+$("#btnRefresh").addEventListener("click", loadBoard);
+
+// Clock
+setInterval(() => {
+  $("#clock").textContent = new Date().toLocaleTimeString("de-DE", {hour:"2-digit", minute:"2-digit"});
+}, 1000);
+
+// Initialize
+loadBoard();
+</script>
+</body>
+</html>
